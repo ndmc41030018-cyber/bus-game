@@ -134,6 +134,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stops li>span small{display:block}
 .stops li::before{margin-right:4px}
 .stops li .x{min-width:26px}
+.stops li[draggable=true]{cursor:grab}.stops li .grip{flex:none;color:var(--mut);font-size:16px;line-height:1;cursor:grab;user-select:none;padding:0 2px}
+.stops li.dragsrc{opacity:.35}.stops li.dropbefore{box-shadow:inset 0 3px 0 var(--coral)}.stops li.dropafter{box-shadow:inset 0 -3px 0 var(--coral)}
 .stops li .btn{min-height:34px;padding:0 10px;font-size:13px}
 .x{background:none;border:0;color:var(--mut);cursor:pointer;min-width:32px;min-height:32px;font-size:15px;border-radius:8px}
 .x:hover{background:var(--soft);color:var(--coral)}
@@ -533,13 +535,28 @@ function realStop(rs){let ex=S.stops.find(s=>Math.abs(s.lat-rs[0])<1e-6&&Math.ab
 function opposite(st){if(!st.real)return null;let best=null,bd=250;
   for(const s of REAL){if(s[2]!==st.name||(Math.abs(s[0]-st.lat)<1e-6&&Math.abs(s[1]-st.lng)<1e-6))continue;const d=hav([st.lat,st.lng],s);if(d<bd){bd=d;best=s}}
   return best?realStop(best):null}
-/* 依設站方式把站點放進去程／回程 */
-function placeStop(id,pick){const r=edR();if(!r)return;const side=r.kind==='loop'?'out':(pick||S.side||'both');
-  if(r.kind!=='loop'&&!r.back)r.back=r.stops.slice().reverse();
-  let msg='';
-  if(side!=='back'&&r.stops.at(-1)!==id)r.stops.push(id);
-  if(side==='back'&&r.back[0]!==id)r.back.unshift(id);
-  if(side==='both'){const o=opposite(stopById(id));if(r.back[0]!==(o||id))r.back.unshift(o||id);msg=o?'，回程自動設在對面同名站牌':'，回程共用同一站'}
+/* 站距（直線×1.3，當作行駛時間的近似） */
+const sd=(a,b)=>{const x=stopById(a),y=stopById(b);return hav([x.lat,x.lng],[y.lat,y.lng])};
+/* 把新站插進「多繞最少路」的位置：可插在頭、尾或兩站之間；循環線不動第一站 */
+function insertBest(arr,id,loop,front){if(arr.includes(id))return -1;const n=arr.length;if(n<2){if(front){arr.unshift(id);return 0}arr.push(id);return n}
+  let best=n,bc=loop?sd(arr[n-1],id)+sd(id,arr[0])-sd(arr[n-1],arr[0]):sd(arr[n-1],id);
+  if(!loop){const c=sd(id,arr[0]);if(c<bc){bc=c;best=0}}
+  for(let i=1;i<n;i++){const c=sd(arr[i-1],id)+sd(id,arr[i])-sd(arr[i-1],arr[i]);if(c<bc){bc=c;best=i}}
+  arr.splice(best,0,id);return best}
+/* 自動排序：保留起訖站（循環線保留第一站），其餘用 2-opt 找最短順序 */
+function shortest(arr,loop){const a=arr.slice(),n=a.length;if(n<4)return a;
+  const len=x=>{let t=0;for(let i=1;i<x.length;i++)t+=sd(x[i-1],x[i]);return loop?t+sd(x.at(-1),x[0]):t};
+  let cur=a,cl=len(a),imp=true,guard=0;const hi=loop?n:n-1;
+  while(imp&&guard++<200){imp=false;for(let i=1;i<hi-1;i++)for(let j=i+1;j<hi;j++){const c=cur.slice(0,i).concat(cur.slice(i,j+1).reverse(),cur.slice(j+1)),l=len(c);if(l<cl-1e-6){cur=c;cl=l;imp=true}}}
+  return cur}
+const pathLen=(arr,loop)=>{let t=0;for(let i=1;i<arr.length;i++)t+=sd(arr[i-1],arr[i]);return loop&&arr.length>2?t+sd(arr.at(-1),arr[0]):t};
+/* 依設站方式把站點放進去程／回程，自動插在最順的位置 */
+function placeStop(id,pick){const r=edR();if(!r)return;const loop=r.kind==='loop',side=loop?'out':(pick||S.side||'both');
+  if(!loop&&!r.back)r.back=r.stops.slice().reverse();
+  let msg='';const where=(arr,i)=>i<0?'':i===0?'排在第一站':i===arr.length-1?'排在最後一站':'插在「'+stopById(arr[i-1]).name+'」和「'+stopById(arr[i+1]).name+'」之間';
+  if(side!=='back'){const i=insertBest(r.stops,id,loop);if(r.stops.length>2&&i>=0)msg+='，去程'+where(r.stops,i)}
+  if(side!=='out'){const o=side==='both'?opposite(stopById(id)):null,bid=o||id;const i=insertBest(r.back,bid,false,true);
+    if(side==='both')msg+=o?'，回程設在對面同名站牌':'，回程共用同一站';if(side==='back'&&r.back.length>2&&i>=0)msg+='，回程'+where(r.back,i)}
   return msg}
 /* 每個站點各自選單邊或雙邊：點地圖後在該點跳出選單 */
 let pendingSide=null;
@@ -551,7 +568,7 @@ function askSide(lat,lng,title,cb){const r=edR();if(!r)return;if(r.kind==='loop'
   setTimeout(()=>box.querySelector('button.on')?.focus(),30)}
 function addStopAt(lat,lng){const r=edR();if(!r)return;const nm=nameFor(lat,lng);
   askSide(lat,lng,'新站「'+nm+'」'+(r.draft?'':'（$'+STOP_COST.toLocaleString()+'）'),side=>{if(edR()!==r)return;if(!r.draft&&!spend(STOP_COST,'設站'))return;
-    const st={id:S.nextStop++,name:nm,lat,lng,shelter:false,unpaid:!!r.draft};S.stops.push(st);placeStop(st.id,side);changed(r)})}
+    const st={id:S.nextStop++,name:nm,lat,lng,shelter:false,unpaid:!!r.draft};S.stops.push(st);const m=placeStop(st.id,side);if(m)toast('新站「'+nm+'」'+m.slice(1));changed(r)})}
 function addReal(rs){const r=edR();if(!r)return;
   askSide(rs[0],rs[1],'現有站牌「'+rs[2]+'」（免設站費）',side=>{if(edR()!==r)return;const m=placeStop(realStop(rs),side);toast('設在現有站牌「'+rs[2]+'」，免設站費'+(m||''));changed(r)})}
 function changed(r){r.geo={};delete T.q[r.id];T.trips=T.trips.filter(t=>t.r!==r.id);
@@ -609,7 +626,8 @@ function rStats(r){const pl=plans[r.id],td=r.td||z();return {pl,td}}
 const openCost=r=>ROUTE_COST+allIds(r).filter(id=>stopById(id).unpaid).length*STOP_COST;
 function stopList(r,d,ids,board){
   const editable=r.kind==='loop'||d===0||r.back;
-  return `<ul class="stops" style="color:${r.color}">${ids.map((id,i)=>{const s=stopById(id);return `<li><span style="color:var(--ink)"><button class="nm" data-rnst="${id}" title="改站名">${esc(s.name)}</button> <small class="mut">${s.real?'現有站牌・':''}每日上車約 ${(board[i]||0).toLocaleString()} 人${s.shelter?'・候車亭':''}</small></span>
+  const opt=editable&&ids.length>=4?shortest(ids,r.kind==='loop'&&d===0):null,gain=opt?pathLen(ids,r.kind==='loop'&&d===0)-pathLen(opt,r.kind==='loop'&&d===0):0;
+  return `${editable&&ids.length>2?`<p class="mut" style="margin:4px 0">拖拉 ⠿ 可以調整順序。${gain>30?`<button class="btn" data-opt="${r.id}:${d}">自動排成最短路線（省約 ${(gain*1.3/1000).toFixed(1)} 公里）</button>`:ids.length>=4?'目前已是最短順序。':''}</p>`:''}<ul class="stops" style="color:${r.color}">${ids.map((id,i)=>{const s=stopById(id);return `<li ${editable?`draggable="true" data-sd="${r.id}:${d}:${i}"`:''}>${editable?'<span class="grip" aria-hidden="true">⠿</span>':''}<span style="color:var(--ink)"><button class="nm" data-rnst="${id}" title="改站名">${esc(s.name)}</button> <small class="mut">${s.real?'現有站牌・':''}每日上車約 ${(board[i]||0).toLocaleString()} 人${s.shelter?'・候車亭':''}</small></span>
     ${s.shelter||r.draft?'':`<button class="btn" data-sh="${id}" title="候車亭讓需求 +30%">蓋亭 $${SHELTER/1000}k</button>`}
     ${editable?`<button class="x" data-mv="${r.id}:${d}:${i}:-1" aria-label="往前移" ${i?'':'disabled'}>↑</button><button class="x" data-mv="${r.id}:${d}:${i}:1" aria-label="往後移" ${i<ids.length-1?'':'disabled'}>↓</button><button class="x" data-rm="${r.id}:${d}:${i}" aria-label="移除這站">✕</button>`:''}</li>`}).join('')}</ul>`}
 function pRoutes(){
@@ -693,7 +711,7 @@ function pReport(){
    <h3>存檔與紀錄</h3><p class="mut">進度自動存在這個瀏覽器裡。重新開始時，這一局的成績會留在遊戲紀錄。</p><button class="btn warn" id="reset">遊戲紀錄／重新開始</button>`;
 }
 function pHelp(){return `<h2>怎麼玩</h2>
-  <p><b>1. 規劃路線。</b>在「路線」按「規劃新路線」，點地圖設站。地圖放大後會出現藍色的真實公車站（資料來自 OpenStreetMap），設在現有站牌免設站費，站名沿用真實站名，點站名可改。路線分「來回線」和「循環線」；來回線每設一站都會跳出選單，讓你決定這一站要「雙邊設站」（回程自動設在馬路對面的同名站牌）、只設去程或只設回程，每站可以不同。規劃階段免費，游標旁會即時顯示在那裡設站的預估上車人數，路線卡片也會算出每日乘客、尖峰最擠路段和建議班距。覺得划算再按「確認開通」付費。</p>
+  <p><b>1. 規劃路線。</b>在「路線」按「規劃新路線」，點地圖設站。地圖放大後會出現藍色的真實公車站（資料來自 OpenStreetMap），設在現有站牌免設站費，站名沿用真實站名，點站名可改。路線分「來回線」和「循環線」；來回線每設一站都會跳出選單，讓你決定這一站要「雙邊設站」（回程自動設在馬路對面的同名站牌）、只設去程或只設回程，每站可以不同。新站會自動插在多繞最少路的位置，中途補站不用一格一格調；站點清單可以拖拉 ⠿ 調整順序，也可以按「自動排成最短路線」（起點和終點不變）。規劃階段免費，游標旁會即時顯示在那裡設站的預估上車人數，路線卡片也會算出每日乘客、尖峰最擠路段和建議班距。覺得划算再按「確認開通」付費。</p>
   <p><b>2. 排點。</b>「排班」有兩種方式：<b>班距排法</b>是每個時段設定幾分鐘一班；<b>固定班次</b>是自己輸入每一班的發車時刻。系統會算出一趟來回要多久、每時段需要幾輛車，並畫出車輛運用圖；車或司機不夠，那些班次就會缺班。</p>
   <p><b>3. 營運賺錢。</b>乘客在站牌等車，每人收 $${FARE}。等超過 ${PATIENCE} 分鐘或擠不上車就會離開，口碑下降、明天人變少；服務好口碑上升，人越來越多。</p>
   <p><b>4. 調度車輛。</b>每台車都有車號。在「排班」把車號拖進路線就完成調度，一條路線可以混用不同車型，同一台車也能同時調度到多條路線，系統會自動接續班次。路線可設定允許的車型，不符合的車會反灰。</p><p><b>5. 司機工時。</b>每個班次發車前 30 分到收班後 30 分算工時，中間更長的休息不算；每人每天最多 10 小時，超過 8 小時算加班。</p><p><b>6. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
@@ -725,6 +743,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.edit){selR=+d.edit;setEdit(S.edit===+d.edit?null:+d.edit);return}
   if(d.ren){const r=S.routes.find(x=>x.id===+d.ren),v=$('rn').value.trim();if(v)r.name=v;render();save();return}
   if(d.rm){const [rid,dd,i]=d.rm.split(':').map(Number),r=S.routes.find(x=>x.id===rid),arr=dd?r.back:r.stops;arr.splice(i,1);changed(r);return}
+  if(d.opt){const [rid,dd]=d.opt.split(':').map(Number),r=S.routes.find(x=>x.id===rid),arr=dd?r.back:r.stops,o=shortest(arr,r.kind==='loop'&&dd===0);arr.splice(0,arr.length,...o);changed(r);toast('已排成最短順序，起點和終點不變');return}
   if(d.mv){const [rid,dd,i,v]=d.mv.split(':').map(Number),r=S.routes.find(x=>x.id===rid),arr=dd?r.back:r.stops,j=i+v;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];changed(r);return}
   if(d.ownback){const r=S.routes.find(x=>x.id===+d.ownback);r.back=r.stops.slice().reverse();changed(r);toast('回程站點可以自己增減了，設站時可選「只設回程」');return}
   if(d.kind){const [rid,kd]=d.kind.split(':'),r=S.routes.find(x=>x.id===+rid);r.kind=kd;if(kd==='loop')r.back=null;changed(r);if(S.edit===r.id)setEdit(r.id);return}
@@ -761,6 +780,18 @@ function addTimes(){const r=S.routes.find(x=>x.id===selR),el=$('tin');if(!el)ret
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tin'){e.preventDefault();addTimes()}});
 
 /* 拖拉調度 */
+/* 站點拖拉排序 */
+let dragStop=null;
+const clrDrop=()=>document.querySelectorAll('.dropbefore,.dropafter,.dragsrc').forEach(x=>x.classList.remove('dropbefore','dropafter','dragsrc'));
+document.addEventListener('dragstart',e=>{const li=e.target.closest?.('li[data-sd]');if(!li)return;dragStop=li.dataset.sd.split(':').map(Number);e.dataTransfer.setData('text/x-stop',li.dataset.sd);e.dataTransfer.effectAllowed='move';li.classList.add('dragsrc')});
+document.addEventListener('dragover',e=>{if(!dragStop)return;const li=e.target.closest?.('li[data-sd]');if(!li)return;const t=li.dataset.sd.split(':').map(Number);if(t[0]!==dragStop[0]||t[1]!==dragStop[1])return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';const rc=li.getBoundingClientRect(),after=e.clientY>rc.top+rc.height/2;
+  document.querySelectorAll('.dropbefore,.dropafter').forEach(x=>{if(x!==li)x.classList.remove('dropbefore','dropafter')});li.classList.toggle('dropafter',after);li.classList.toggle('dropbefore',!after)});
+document.addEventListener('drop',e=>{if(!dragStop)return;const li=e.target.closest?.('li[data-sd]');const src=dragStop;dragStop=null;
+  if(!li){clrDrop();return}e.preventDefault();const t=li.dataset.sd.split(':').map(Number),after=li.classList.contains('dropafter');clrDrop();
+  if(t[0]!==src[0]||t[1]!==src[1])return;const r=S.routes.find(x=>x.id===src[0]),arr=src[1]?r.back:r.stops;
+  let to=t[2]+(after?1:0);const [id]=arr.splice(src[2],1);if(src[2]<to)to--;arr.splice(to,0,id);if(to!==src[2])changed(r);else render()});
+document.addEventListener('dragend',()=>{if(dragStop){dragStop=null;clrDrop()}});
 document.addEventListener('dragstart',e=>{const b=e.target.closest?.('.bus');if(!b||b.disabled)return;e.dataTransfer.setData('text/plain',b.dataset.bus+':'+b.dataset.in);e.dataTransfer.effectAllowed='move';document.body.classList.add('dragging')});
 document.addEventListener('dragend',()=>{document.body.classList.remove('dragging');document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
 document.addEventListener('dragover',e=>{const z=e.target.closest?.('.zone,.pool');if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='move';z.classList.add('over')});
