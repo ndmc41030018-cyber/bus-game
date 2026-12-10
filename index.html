@@ -78,6 +78,21 @@ header .bad{color:#ff8a76!important}
 .leaflet-tooltip{background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh);font-size:13px;padding:6px 10px}
 .banner{position:absolute;z-index:500;left:12px;right:12px;top:12px;margin:auto;max-width:580px;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--coral);border-radius:14px;padding:10px 14px;font-size:14px;box-shadow:0 8px 28px rgb(0 0 0/.18)}
 .banner.edit{border-left-color:var(--brand);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.busic{position:relative;width:34px;height:24px;cursor:pointer;filter:drop-shadow(0 1px 2px rgb(0 0 0/.45));transition:transform .2s}
+.busic svg{display:block;width:34px;height:20px}
+.busic.flip svg{transform:scaleX(-1)}
+.busic .ld{position:absolute;left:3px;right:3px;bottom:0;height:4px;border-radius:2px;background:rgb(255 255 255/.85);overflow:hidden}
+.busic .ld b{display:block;height:100%;background:#1f9d55}
+.busic.mid .ld b{background:#e0a100}.busic.full .ld b{background:#f2543d}
+.busic.sel{transform:scale(1.35)}.busic.sel::after{content:"";position:absolute;inset:-6px;border:2px solid #f2543d;border-radius:10px}
+.busmon{position:absolute;z-index:520;left:12px;bottom:78px;width:290px;max-width:calc(100% - 24px);background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgb(0 0 0/.22);font-size:13px}
+.busmon h4{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:6px}
+.busmon .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}
+.busmon .meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.busmon .meter b{display:block;height:100%;background:#1f9d55;transition:width .3s}
+.busmon .meter b.mid{background:#e0a100}.busmon .meter b.full{background:#f2543d}
+.busmon ul{list-style:none;margin:6px 0 0;padding:0;max-height:130px;overflow:auto}
+.busmon li{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dashed var(--line)}
 .realinfo{position:absolute;z-index:450;right:10px;bottom:22px;background:var(--raise);color:var(--ink);border-radius:99px;padding:5px 12px 5px 26px;font-size:12px;max-width:70%;box-shadow:var(--sh)}
 .realinfo::before{content:"";position:absolute;left:10px;top:50%;width:9px;height:9px;margin-top:-5px;border-radius:50%;border:2px solid #1d6fd6;background:#fff}
 .realinfo:empty{display:none}
@@ -463,16 +478,38 @@ function busPos(r,tr){
   const p=g.pts,target=d/(cum[n-1]||1)*seg.at(-1);let k=1;while(k<p.length-1&&seg[k]<target)k++;
   const f=(target-seg[k-1])/((seg[k]-seg[k-1])||1);return [p[k-1][0]+(p[k][0]-p[k-1][0])*f,p[k-1][1]+(p[k][1]-p[k-1][1])*f];
 }
-const busMk={};
+const busMk={};let monK=null,monT=0,monForce=false;
+const BUS_SVG=c=>`<svg viewBox="0 0 34 20" aria-hidden="true"><rect x="1" y="1" width="31" height="14" rx="4" fill="${c}" stroke="#fff" stroke-width="1.5"/><rect x="4" y="3.5" width="5" height="5" rx="1" fill="#e9f6ff"/><rect x="11" y="3.5" width="5" height="5" rx="1" fill="#e9f6ff"/><rect x="18" y="3.5" width="5" height="5" rx="1" fill="#e9f6ff"/><path d="M25 3.5h4.5a1.5 1.5 0 0 1 1.5 1.5v5h-6z" fill="#e9f6ff"/><circle cx="8" cy="16" r="2.6" fill="#222" stroke="#fff" stroke-width="1"/><circle cx="25" cy="16" r="2.6" fill="#222" stroke="#fff" stroke-width="1"/></svg>`;
+function loadCls(tr){const f=tr.load/tr.cap;return f>=1?'full':f>=.7?'mid':''}
 function drawBuses(){
   const live=new Set();
   for(const tr of T.trips){const r=S.routes.find(x=>x.id===tr.r);if(!r)continue;const k=tr.r+':'+tr.dep;live.add(k);
     const pos=busPos(r,tr);let m=busMk[k];
-    if(!m){m=busMk[k]=L.circleMarker(pos,{radius:7,color:'#fff',weight:2,fillColor:r.color,fillOpacity:1}).addTo(busLayer);m.bindTooltip('')}
-    m.setLatLng(pos);m.setStyle({fillColor:tr.load>=tr.cap?'#ff6f59':r.color});
-    m.setTooltipContent(`${esc(r.name)} ${hm(tr.dep)} 班・${esc(tr.b)}<br>載客 ${tr.load}/${tr.cap}`)}
+    if(!m){m=busMk[k]=L.marker(pos,{icon:L.divIcon({className:'',html:`<div class="busic">${BUS_SVG(r.color)}<i class="ld"><b></b></i></div>`,iconSize:[34,24],iconAnchor:[17,12]}),keyboard:false,riseOnHover:true}).addTo(busLayer);m.bindTooltip('',{direction:'top',offset:[0,-12]});
+      const pick=e=>{L.DomEvent.stopPropagation(e);monK=k;monForce=true;drawBuses()};m.on('mousedown',pick);m.on('click',pick);m.on('touchstart',pick)}
+    const prev=m.getLatLng();m.setLatLng(pos);const el=m.getElement()?.firstElementChild;
+    if(el){const dx=pos[1]-prev.lng;if(Math.abs(dx)>1e-7)el.classList.toggle('flip',dx<0);
+      el.className=el.className.replace(/\b(mid|full|sel)\b/g,'').trim()+' '+loadCls(tr)+(monK===k?' sel':'');el.querySelector('.ld b').style.width=Math.min(100,tr.load/tr.cap*100)+'%'}
+    m.setTooltipContent(`${esc(r.name)} ${hm(tr.dep)} 班・${esc(tr.b)}<br>載客 ${tr.load}/${tr.cap}・點一下看即時載客`)}
   for(const k in busMk)if(!live.has(k)){busLayer.removeLayer(busMk[k]);delete busMk[k]}
+  const nw=performance.now();if(nw-monT>300||monForce){monT=nw;monForce=false;busMonitor()}
 }
+/* 即時載客監控 */
+function busMonitor(){let box=$('busMon');const tr=monK&&T.trips.find(t=>t.r+':'+t.dep===monK);
+  if(!monK){if(box)box.remove();return}
+  if(!box){box=document.createElement('div');box.id='busMon';box.className='busmon';$('map').appendChild(box);L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);
+    box.addEventListener('pointerdown',e=>{if(e.target.closest('.x')){e.preventDefault();monK=null;box.remove();monForce=true;drawBuses()}})}
+  if(!tr){box.innerHTML=`<button class="x" aria-label="關閉">×</button><h4>這班車已收班</h4><p class="mut">點地圖上其他公車繼續監控。</p>`;return}
+  const r=S.routes.find(x=>x.id===tr.r),ls=lines(r),ev=tr.ev[tr.ptr]||tr.ev.at(-1),d=Math.max(0,ev.d),ids=ls[d]||ls[0],nm=i=>stopById(ids[i])?.name||'',
+    pl=plans[r.id]?.trips.find(t=>t.t===tr.dep),bus=S.buses.find(b=>b.no===tr.b),pct=Math.round(tr.load/tr.cap*100),
+    next=ev.d<0?'回到起點，準備收班':`下一站：<b>${esc(nm(ev.i))}</b>`,wait=ev.d<0?0:(T.q[r.id]?.[d]?.[ev.i]?.length||0),
+    dest=Object.entries(tr.on).filter(([k,v])=>v>0&&+k.split(':')[0]===d).map(([k,v])=>[+k.split(':')[1],v]).sort((a,b)=>a[0]-b[0]);
+  box.innerHTML=`<button class="x" aria-label="關閉">×</button><h4><span class="chip" style="background:${r.color}">${esc(r.name)}</span>${esc(tr.b)}</h4>
+   <div class="mut">${hm(tr.dep)} 發車・${bus?BUS[bus.type].n:''}${pl&&pl.d!=null?'・司機 '+(pl.d+1)+' 號':''}・${r.kind==='loop'?'循環':d?'回程 往 '+esc(nm(ids.length-1)):'去程 往 '+esc(nm(ids.length-1))}</div>
+   <div style="margin-top:6px">${next}${wait?`（站上 ${wait} 人候車）`:''}</div>
+   <div class="meter"><b class="${loadCls(tr)}" style="width:${Math.min(100,pct)}%"></b></div>
+   <div style="display:flex;justify-content:space-between"><b>車上 ${tr.load} / ${tr.cap} 人</b><span>${pct}%${pct>=100?'・客滿':''}</span></div>
+   ${dest.length?`<div class="mut" style="margin-top:6px">車上乘客要去：</div><ul>${dest.map(([i,v])=>`<li><span>${esc(nm(i))}</span><b>${v} 人</b></li>`).join('')}</ul>`:'<p class="mut" style="margin:6px 0 0">車上目前沒有乘客。</p>'}`}
 
 /* ===== 結算 ===== */
 function endDay(){
@@ -725,7 +762,7 @@ function pHelp(){return `<h2>怎麼玩</h2>
   <p><b>1. 規劃路線。</b>在「路線」按「規劃新路線」，點地圖設站。地圖放大後會出現藍色的真實公車站（資料來自 OpenStreetMap），設在現有站牌免設站費，站名沿用真實站名，點站名可改。路線分「來回線」和「循環線」；來回線每設一站都會跳出選單，讓你決定這一站要「雙邊設站」（回程自動設在馬路對面的同名站牌）、只設去程或只設回程，每站可以不同。新站會自動插在多繞最少路的位置，中途補站不用一格一格調；站點清單可以拖拉 ⠿ 調整順序，也可以按「自動排成最短路線」（起點和終點不變）。規劃階段免費，游標旁會即時顯示在那裡設站的預估上車人數，路線卡片也會算出每日乘客、尖峰最擠路段和建議班距。覺得划算再按「確認開通」付費。</p>
   <p><b>2. 排點。</b>「排班」有兩種方式：<b>班距排法</b>是每個時段設定幾分鐘一班；<b>固定班次</b>是自己輸入每一班的發車時刻。系統會算出一趟來回要多久、每時段需要幾輛車，並畫出車輛運用圖；車或司機不夠，那些班次就會缺班。</p>
   <p><b>3. 營運賺錢。</b>乘客在站牌等車，每人收 $${FARE}。等超過 ${PATIENCE} 分鐘或擠不上車就會離開，口碑下降、明天人變少；服務好口碑上升，人越來越多。</p>
-  <p><b>4. 調度車輛。</b>每台車都有車號。在「排班」把車號拖進路線就完成調度，一條路線可以混用不同車型，同一台車也能同時調度到多條路線，系統會自動接續班次。路線可設定允許的車型，不符合的車會反灰。</p><p><b>5. 司機工時。</b>每個班次發車前 30 分到收班後 30 分算工時，中間更長的休息不算；每人每天最多 10 小時，超過 8 小時算加班。</p><p><b>區間車與路線圖。</b>「報表」的區間人流分析會畫出每個路段的載客人次，標出最擠的區間；需求集中在一段時，可以按「開區間車」，選起訖站建立一條共用站牌的區間路線，車輛只在那段來回跑。路線卡片的「匯出路線圖」可以下載站牌式路線圖（PNG）。</p><p><b>6. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
+  <p><b>4. 調度車輛。</b>每台車都有車號。在「排班」把車號拖進路線就完成調度，一條路線可以混用不同車型，同一台車也能同時調度到多條路線，系統會自動接續班次。路線可設定允許的車型，不符合的車會反灰。</p><p><b>5. 司機工時。</b>每個班次發車前 30 分到收班後 30 分算工時，中間更長的休息不算；每人每天最多 10 小時，超過 8 小時算加班。</p><p><b>區間車與路線圖。</b>「報表」的區間人流分析會畫出每個路段的載客人次，標出最擠的區間；需求集中在一段時，可以按「開區間車」，選起訖站建立一條共用站牌的區間路線，車輛只在那段來回跑。路線卡片的「匯出路線圖」可以下載站牌式路線圖（PNG）。</p><p><b>即時監控。</b>地圖上的小公車就是行駛中的班次，底下的色條是載客率（綠、黃、紅）。點一下或按住公車，左下角會出現即時載客：車上幾人、下一站、站上候車人數，以及車上乘客各要到哪一站。</p><p><b>6. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
   <h3>經營小訣竅</h3><p>尖峰（07–09、17–19）需求是離峰的近兩倍，班距要密；深夜少發車省油錢。一輛車全天跑大約需要兩位司機。電動巴士貴，但每公里成本只有柴油車的三分之一。</p>
   <p class="mut">地圖：© OpenStreetMap 貢獻者；道路路徑：OSRM。需求熱區與數值為遊戲設定，非真實運量。</p>`}
 
