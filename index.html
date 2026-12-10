@@ -93,6 +93,8 @@ header .bad{color:#ff8a76!important}
 .stp.sel{outline:3px solid #f2543d;outline-offset:3px}
 .wlegend{display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px;flex-wrap:wrap}.wlegend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #888;vertical-align:-2px;margin-right:2px}
 .depot{width:26px;height:26px;border-radius:6px;background:var(--rc);color:#fff;font:800 14px/26px "Noto Sans TC",sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgb(0 0 0/.4)}
+.rbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.rbar button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--raise);color:var(--ink);border-radius:99px;padding:6px 12px;font:600 13px "Inter Tight",sans-serif;cursor:pointer}.rbar button i{width:10px;height:10px;border-radius:50%;background:var(--c)}.rbar button small{font-size:11px;color:var(--mut)}.rbar button.on{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 12%,var(--raise))}
+.rbar.sticky{position:sticky;top:-1px;z-index:6;background:var(--panel,var(--raise));padding:8px 0;margin:0 0 6px;border-bottom:1px solid var(--line)}.card{scroll-margin-top:70px}
 .busmon{position:absolute;z-index:520;left:12px;bottom:78px;width:290px;max-width:calc(100% - 24px);background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgb(0 0 0/.22);font-size:13px}
 .busmon h4{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:6px}
 .busmon .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}
@@ -332,7 +334,8 @@ function initMap(){
     L.marker([h[1],h[2]],{icon:L.divIcon({className:'hs-label',html:esc(h[0]),iconSize:null,iconAnchor:[-6,8]}),interactive:false,keyboard:false}).addTo(map);
   });
   realRenderer=L.canvas({padding:.2});routeLayer=L.layerGroup().addTo(map);stopLayer=L.layerGroup().addTo(map);busLayer=L.layerGroup().addTo(map);
-  map.on('click',e=>{if(S.pickDepot){const rs=nearReal(e.latlng.lat,e.latlng.lng);setDepot(e.latlng.lat,e.latlng.lng,rs?rs[2]+'場站':null);return}if(!S.edit)return;const rs=nearReal(e.latlng.lat,e.latlng.lng);rs?addReal(rs):addStopAt(e.latlng.lat,e.latlng.lng)});
+  map.on('click',e=>onMapClick(e));
+  window.onMapClick=e=>{if(S.pickDepot){const rs=nearReal(e.latlng.lat,e.latlng.lng);setDepot(e.latlng.lat,e.latlng.lng,rs?rs[2]+'場站':null);return}if(!S.edit)return;const rs=nearReal(e.latlng.lat,e.latlng.lng);rs?addReal(rs):addStopAt(e.latlng.lat,e.latlng.lng)};
   map.on('popupclose',()=>{pendingSide=null});
   realLayer=L.layerGroup().addTo(map);map.on('moveend',()=>{drawReal();fetchCells()});loadReal();
   map.on('mousemove',e=>{const tip=$('tip');if(!S.edit){tip.hidden=true;return}const r=S.routes.find(x=>x.id===S.edit);if(!r)return;
@@ -395,7 +398,7 @@ function stopMonitor(){let box=$('stopMon');if(!stopSel){if(box)box.remove();ret
 
 function drawRoutes(){
   routeLayer.clearLayers();
-  for(const r of S.routes)lines(r).forEach((ids,d)=>{const p=geom(r,d).pts;if(p.length>1)L.polyline(p,{color:r.color,weight:(selR===r.id?7:5)-(d?2:0),opacity:d?.6:.85,dashArray:d?'8 6':null}).addTo(routeLayer)});
+  for(const r of S.routes)lines(r).forEach((ids,d)=>{const p=geom(r,d).pts;if(p.length>1)L.polyline(p,{color:r.color,weight:(selR===r.id?7:5)-(d?2:0),opacity:d?.6:.85,dashArray:d?'8 6':null}).bindTooltip(esc(r.name)+(S.edit?'':'・點一下選這條路線'),{sticky:true}).on('click',e=>{L.DomEvent.stopPropagation(e);if(S.edit||S.pickDepot)return onMapClick(e);pickRoute(r.id)}).addTo(routeLayer)});
 }
 
 /* ===== 路線幾何：優先用道路導航，失敗就用直線 ===== */
@@ -668,7 +671,7 @@ function askSide(lat,lng,title,cb){const r=edR();if(!r)return;if(r.kind==='loop'
   const box=document.createElement('div');box.className='sidepop';const d=S.side||'both';
   box.innerHTML=`<b>${esc(title)}</b>`+[['both','雙邊設站（去回程都停）'],['out','只設去程'],['back','只設回程']].map(([k,n])=>`<button type="button" data-ps="${k}" class="${d===k?'on':''}">${n}</button>`).join('');
   box.querySelectorAll('button').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const f=pendingSide;pendingSide=null;map.closePopup();S.side=b.dataset.ps;if(f)f(b.dataset.ps)});
-  pendingSide=cb;L.popup({closeButton:true,autoPan:true,offset:[0,-4]}).setLatLng([lat,lng]).setContent(box).openOn(map);pendingSide=cb;
+  pendingSide=cb;L.popup({closeButton:true,autoPan:true,autoPanPaddingTopLeft:[20,190],offset:[0,-4]}).setLatLng([lat,lng]).setContent(box).openOn(map);pendingSide=cb;
   setTimeout(()=>box.querySelector('button.on')?.focus(),30)}
 function addStopAt(lat,lng){const r=edR();if(!r)return;const nm=nameFor(lat,lng);
   askSide(lat,lng,'新站「'+nm+'」'+(r.draft?'':'（$'+STOP_COST.toLocaleString()+'）'),side=>{if(edR()!==r)return;if(!r.draft&&!spend(STOP_COST,'設站'))return;
@@ -681,7 +684,8 @@ function changed(r){r.geo={};delete T.q[r.id];T.trips=T.trips.filter(t=>t.r!==r.
 function setEdit(id){S.edit=id;$('map').classList.toggle('editing',!!id);let b=document.querySelector('.banner.edit');
   if(id){const r=S.routes.find(x=>x.id===id);if(!b){b=document.createElement('div');b.className='banner edit';$('map').appendChild(b)}
     b.innerHTML=`<span style="flex:1 1 260px">正在${r.draft?'規劃':'編輯'} <b>${esc(r.name)}</b>（${r.kind==='loop'?'循環線':'來回線'}）：點藍色現有站牌免設站費，點其他地方設新站${r.draft?'（開通時才付費）':'（$'+STOP_COST.toLocaleString()+'）'}。${r.kind==='loop'?'':'每次設站會跳出選單，讓你決定這一站要雙邊設站、只設去程或只設回程。'}</span>
-     <button class="btn pri" id="doneEdit">完成</button>`;$('doneEdit').onclick=()=>setEdit(null)}
+     ${S.routes.length>1?`<div class="rbar" style="flex:1 1 100%;margin:6px 0 0"><span class="mut" style="align-self:center">改編輯：</span>${S.routes.map(x=>`<button class="${x.id===id?'on':''}" data-eswitch="${x.id}" style="--c:${x.color}"><i></i>${esc(x.name)}</button>`).join('')}</div>`:''}
+     <button class="btn pri" id="doneEdit">完成</button>`;$('doneEdit').onclick=()=>setEdit(null);b.querySelectorAll('[data-eswitch]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();selR=+x.dataset.eswitch;setEdit(selR);pickRoute(selR)});L.DomEvent.disableClickPropagation(b)}
   else{if(b)b.remove();$('tip').hidden=true}render()}
 
 /* ===== 預估流量（班次充足時的潛在需求） ===== */
@@ -770,12 +774,17 @@ function stopList(r,d,ids,board){
     ${cutOK&&i>0&&i<ids.length-1?`<button class="x cut ${cutSet.has(i)?'on':''}" data-cut="${r.id}:${id}" title="${cutSet.has(i)?'取消分段點':'設為分段點'}" aria-pressed="${cutSet.has(i)}">✂</button>`:''}
     ${s.shelter||r.draft?'':`<button class="btn" data-sh="${id}" title="候車亭讓需求 +30%">蓋亭 $${SHELTER/1000}k</button>`}
     ${editable?`<button class="x" data-mv="${r.id}:${d}:${i}:-1" aria-label="往前移" ${i?'':'disabled'}>↑</button><button class="x" data-mv="${r.id}:${d}:${i}:1" aria-label="往後移" ${i<ids.length-1?'':'disabled'}>↓</button><button class="x" data-rm="${r.id}:${d}:${i}" aria-label="移除這站">✕</button>`:''}</li>`}).join('')}</ul>`}
+/* 切換目前操作的路線：展開卡片、加粗地圖線條；正在加站時直接改成編輯那條 */
+function pickRoute(id,opts={}){selR=id;if(S.edit&&S.edit!==id){setEdit(id)}if(tab!=='routes'&&tab!=='sched')tab='routes';render();
+  const r=S.routes.find(x=>x.id===id);if(r&&opts.fit!==false){const pts=allIds(r).map(stopById).filter(Boolean).map(s=>[s.lat,s.lng]);if(pts.length>1)map.flyToBounds(pts,{padding:[60,60],maxZoom:16,duration:.5});else if(pts.length)map.flyTo(pts[0],16,{duration:.5})}
+  setTimeout(()=>document.querySelector('.card.sel')?.scrollIntoView({block:'start',behavior:'smooth'}),30)}
+function routeBar(cur){return S.routes.length?`<div class="rbar sticky" role="group" aria-label="選擇路線">${S.routes.map(x=>`<button class="${x.id===cur?'on':''}" data-rpick="${x.id}" style="--c:${x.color}"><i></i>${esc(x.name)}${x.draft?'<small>規劃中</small>':''}${S.edit===x.id?'<small>編輯中</small>':''}</button>`).join('')}</div>`:''}
 function pRoutes(){
-  const cards=S.routes.map(r=>{const {pl,td}=rStats(r),sel=selR===r.id||r.draft,e=est(r),ls=lines(r),loop=r.kind==='loop';
+  const cards=S.routes.map(r=>{const {pl,td}=rStats(r),sel=selR===r.id,e=est(r),ls=lines(r),loop=r.kind==='loop';
     const nb=r.back?r.back.length:r.stops.length;
     return `<div class="card ${sel?'sel':''}"><div class="row" style="justify-content:space-between"><div class="row"><span class="chip" style="background:${r.color}">${esc(r.name)}</span>${r.draft?'<span class="tag">規劃中</span>':''}
       <span class="mut">${loop?'循環線':'來回線'}・${loop?r.stops.length+' 站':'去 '+r.stops.length+' 站／回 '+nb+' 站'}・去程 ${pl.tm.len.toFixed(1)} 公里${pl.tm.road?'':'（直線估算）'}</span></div>
-      ${r.draft?'':`<button class="btn" data-sel="${r.id}">${sel?'收起':'管理'}</button>`}</div>
+      <button class="btn" data-sel="${r.id}">${sel?'收起':r.draft?'繼續規劃':'管理'}</button></div>
       ${r.draft?`<div class="seg" role="group" aria-label="路線型態" style="margin:8px 0"><button class="${loop?'':'on'}" data-kind="${r.id}:two">來回線（去程＋回程）</button><button class="${loop?'on':''}" data-kind="${r.id}:loop">循環線（繞一圈回起點）</button></div>`+estBox(r):`<div class="kv"><div><small>今日載客</small><b>${td.board.toLocaleString()}</b></div><div><small>今日票收</small><b>${money(td.rev)}</b></div><div><small>調度車輛</small><b>${r.buses.length} 輛</b></div><div><small>缺班</small><b class="${pl.miss?'bad':''}">${pl.miss}</b></div></div>`}
       ${sel?`${r.draft?'':estBox(r)}<label class="mut" for="rn">路線名稱</label><div class="row"><input id="rn" value="${esc(r.name)}" maxlength="10" style="width:9em"><button class="btn" data-ren="${r.id}">改名</button></div>
       ${depotBox(r)}${fareBox(r)}<h3>${loop?'行駛順序（最後回到第一站）':'去程'}</h3>${r.stops.length?stopList(r,0,r.stops,e.board[0]||[]):'<p class="mut">還沒有站點，按「在地圖上加站」後點地圖。</p>'}
@@ -783,7 +792,7 @@ function pRoutes(){
       <p class="mut">點 📍 站名可以把地圖移到那一站，點 ✎ 可以改站名。</p>
       <div class="row"><button class="btn ${r.draft?'':'pri'}" data-edit="${r.id}">${S.edit===r.id?'編輯中…':'在地圖上加站'}</button>
       ${r.draft?`<button class="btn pri" data-open="${r.id}" ${r.stops.length<2?'disabled':''}>確認開通 ${money(openCost(r))}</button><button class="btn warn" data-del="${r.id}">放棄規劃</button>`:`<button class="btn" data-go="${r.id}">排班</button><button class="btn" data-export="${r.id}">匯出路線圖</button>${loop?'':`<button class="btn" data-short="${r.id}">開區間車…</button>`}<button class="btn warn" data-del="${r.id}">刪除路線</button>`}</div>`:''}</div>`}).join('');
-  return `<h2>我的路線</h2><p class="mut">先免費規劃路線、看預估流量，覺得划算再付費開通（開路 ${money(ROUTE_COST)}＋新設站每站 ${money(STOP_COST)}，設在現有公車站免費）。</p>${cards}
+  return `<h2>我的路線</h2>${routeBar(selR)}<p class="mut" style="margin:2px 0 8px">點上面的路線、地圖上的路線線條，或卡片的「管理」都能切換。</p><p class="mut">先免費規劃路線、看預估流量，覺得划算再付費開通（開路 ${money(ROUTE_COST)}＋新設站每站 ${money(STOP_COST)}，設在現有公車站免費）。</p>${cards}
    <button class="btn pri" id="newR">＋ 規劃新路線</button>`;
 }
 function pSched(){
@@ -792,7 +801,7 @@ function pSched(){
   if(!live.some(r=>r.id===selR))selR=live[0].id;
   const r=S.routes.find(x=>x.id===selR),pl=plans[r.id],fx=r.mode==='fixed';
   const cnt=p=>pl.trips.filter(t=>t.t>=p[0]&&t.t<p[1]).length;
-  return `<h2>排班表</h2><div class="seg" role="group" aria-label="路線">${live.map(x=>`<button class="${x.id===r.id?'on':''}" data-rs="${x.id}" style="--c:${x.color}">${esc(x.name)}</button>`).join('')}</div>
+  return `<h2>排班表</h2><div class="rbar sticky" role="group" aria-label="選擇路線">${live.map(x=>`<button class="${x.id===r.id?'on':''}" data-rs="${x.id}" style="--c:${x.color}"><i></i>${esc(x.name)}</button>`).join('')}</div>
     <p class="mut">一趟來回 ${Math.round(pl.tm.cyc)} 分（含端點休息 ${LAYOVER} 分×2）</p>
    <h3>排點方式</h3><div class="seg" role="group" aria-label="排點方式"><button class="${fx?'':'on'}" data-mode="hw">班距排法</button><button class="${fx?'on':''}" data-mode="fixed">固定班次</button></div>
    ${fx?`<p class="mut">自己輸入每一班的發車時刻（05:00–23:50），可一次貼上多個，用空白或逗號分開，例如 06:00 06:20 0645。</p>
@@ -966,7 +975,7 @@ function showRecords(){const was=paused;paused=true;const c=summary(),recs=loadR
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.t)return setTab(d.t);
   if(d.s!==undefined){const i=+d.s;if(i===0)paused=!paused;else{paused=false;speedIdx=i-1}hud();return}
-  if(d.sel){selR=selR===+d.sel?null:+d.sel;render();return}
+  if(d.sel){if(selR===+d.sel){selR=null;render()}else pickRoute(+d.sel);return}
   if(d.go){selR=+d.go;setTab('sched');return}
   if(d.edit){selR=+d.edit;setEdit(S.edit===+d.edit?null:+d.edit);return}
   if(d.ren){const r=S.routes.find(x=>x.id===+d.ren),v=$('rn').value.trim();if(v)r.name=v;render();save();return}
@@ -999,6 +1008,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='newR'){const id=S.nextRoute++;S.routes.push({id,name:id+'路',color:COL[(id-1)%COL.length],stops:[],hw:[20,10,15,10,20],mode:'hw',times:[],allow:['mid','big','ev'],buses:[],kind:'two',back:null,geo:{},draft:true});selR=id;tab='routes';replan();setEdit(id);toast('點地圖設站，游標旁會顯示預估流量');return}
   if(d.open){const r=S.routes.find(x=>x.id===+d.open);if(r.stops.length<2)return;if(!spend(openCost(r),'開通路線'))return;r.draft=false;allIds(r).forEach(id=>{stopById(id).unpaid=false});if(S.edit===r.id)setEdit(null);replan();selR=r.id;tab='sched';render();save();toast(r.name+' 開通了！配車後就會開始發車');return}
   if(d.rs){selR=+d.rs;render();return}
+  if(d.rpick){pickRoute(+d.rpick);return}
   if(d.mode){const r=S.routes.find(x=>x.id===selR);if(d.mode==='fixed'&&!r.times.length)r.times=hwDeps(r);r.mode=d.mode;replan();render();save();return}
   if(d.hws){const r=S.routes.find(x=>x.id===selR),[i,dv]=d.hws.split(':').map(Number);r.hw[i]=Math.max(0,Math.min(120,r.hw[i]+dv));replan();render();save();return}
   if(d.tdel){const r=S.routes.find(x=>x.id===selR);r.times=r.times.filter(t=>t!==+d.tdel);replan();render();save();return}
