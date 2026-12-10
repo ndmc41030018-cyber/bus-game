@@ -190,9 +190,15 @@ function initMap(){
   city=CITIES[S.city];$('cityName').textContent=city.name;
   map=L.map('map',{zoomControl:true,minZoom:city.minZoom,maxBounds:city.bounds,preferCanvas:false}).setView(city.center,city.zoom);
   const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
-  let errs=0;
-  L1=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',className:dark?'dark-tiles':''}).addTo(map);
-  L1.on('tileerror',()=>{if(++errs===4)banner('地圖底圖暫時載入失敗，請檢查網路連線後重新整理。遊戲仍可繼續玩。')});
+  const OSM='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',cls=dark?'dark-tiles':'',rp='strict-origin-when-cross-origin';
+  const BASES={'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSM,className:cls,referrerPolicy:rp}),
+    'CARTO 淺色':L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:OSM+' &copy; CARTO',className:cls,referrerPolicy:rp}),
+    'Esri 街道圖':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri',className:cls,referrerPolicy:rp})};
+  const names=Object.keys(BASES);let cur=0;try{cur=Math.max(0,names.indexOf(localStorage.getItem('busgame.base')))}catch(e){}
+  const use=i=>{cur=i;map.eachLayer(l=>{if(Object.values(BASES).includes(l))map.removeLayer(l)});L1=BASES[names[i]].addTo(map);L1.bringToBack()};
+  names.forEach(n=>{let errs=0;BASES[n].on('tileerror',()=>{if(++errs===6&&BASES[n]===L1){const nx=names.indexOf(n)+1;if(nx<names.length){use(nx);toast('地圖改用「'+names[nx]+'」')}else banner('地圖底圖載入失敗，請檢查網路連線後重新整理。遊戲仍可繼續玩。')}})});
+  use(cur);L.control.layers(BASES,null,{position:'bottomleft'}).addTo(map);
+  map.on('baselayerchange',e=>{L1=e.layer;try{localStorage.setItem('busgame.base',e.name)}catch(x){}});
   city.hotspots.forEach(h=>{
     L.circle([h[1],h[2]],{radius:250+h[3]*45,stroke:false,fillColor:'#ff6f59',fillOpacity:.10,interactive:false}).addTo(map);
     L.marker([h[1],h[2]],{icon:L.divIcon({className:'hs-label',html:esc(h[0]),iconSize:null,iconAnchor:[-6,8]}),interactive:false,keyboard:false}).addTo(map);
