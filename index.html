@@ -193,11 +193,10 @@ function initMap(){
   const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
   const OSM='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',cls=dark?'dark-tiles':'',rp='strict-origin-when-cross-origin';
   const BASES={'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSM,className:cls,referrerPolicy:rp}),
-    'CARTO 淺色':L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:OSM+' &copy; CARTO',className:cls,referrerPolicy:rp}),
     'Esri 街道圖':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri',className:cls,referrerPolicy:rp})};
   const names=Object.keys(BASES);let cur=0;try{cur=Math.max(0,names.indexOf(localStorage.getItem('busgame.base')))}catch(e){}
   const use=i=>{cur=i;map.eachLayer(l=>{if(Object.values(BASES).includes(l))map.removeLayer(l)});L1=BASES[names[i]].addTo(map);L1.bringToBack()};
-  names.forEach(n=>{let errs=0;BASES[n].on('tileerror',()=>{if(++errs===6&&BASES[n]===L1){const nx=names.indexOf(n)+1;if(nx<names.length){use(nx);toast('地圖改用「'+names[nx]+'」')}else banner('地圖底圖載入失敗，請檢查網路連線後重新整理。遊戲仍可繼續玩。')}})});
+  names.forEach(n=>{let errs=0,oks=0;BASES[n].on('tileload',()=>oks++);BASES[n].on('tileerror',()=>{if(++errs===8&&oks<3&&BASES[n]===L1){const nx=names.indexOf(n)+1;if(nx<names.length){use(nx);toast('地圖改用「'+names[nx]+'」')}else banner('地圖底圖載入失敗，請檢查網路連線後重新整理。遊戲仍可繼續玩。')}})});
   use(cur);L.control.layers(BASES,null,{position:'bottomleft'}).addTo(map);
   map.on('baselayerchange',e=>{L1=e.layer;try{localStorage.setItem('busgame.base',e.name)}catch(x){}});
   city.hotspots.forEach(h=>{
@@ -206,7 +205,7 @@ function initMap(){
   });
   realRenderer=L.canvas({padding:.2});routeLayer=L.layerGroup().addTo(map);stopLayer=L.layerGroup().addTo(map);busLayer=L.layerGroup().addTo(map);
   map.on('click',e=>{if(!S.edit)return;const rs=nearReal(e.latlng.lat,e.latlng.lng);rs?addReal(rs):addStopAt(e.latlng.lat,e.latlng.lng)});
-  realLayer=L.layerGroup().addTo(map);map.on('moveend zoomend',drawReal);loadReal();
+  realLayer=L.layerGroup().addTo(map);map.on('moveend',()=>{drawReal();fetchCells()});loadReal();
   map.on('mousemove',e=>{const tip=$('tip');if(!S.edit){tip.hidden=true;return}const r=S.routes.find(x=>x.id===S.edit);if(!r)return;
     const rs=nearReal(e.latlng.lat,e.latlng.lng),la=rs?rs[0]:e.latlng.lat,ln=rs?rs[1]:e.latlng.lng,w=demand({lat:la,lng:ln}),a=est(r),b=est(r,{w,share:1});
     tip.innerHTML=`${rs?`現有公車站「<b>${esc(rs[2])}</b>」<br><span class="good">免設站費</span>`:`在這裡設新站（$${STOP_COST.toLocaleString()}）`}<br>本站預估每日上車 <b>${b.board.at(-1).toLocaleString()}</b> 人<br>${r.stops.length?`路線每日乘客 ${a.daily.toLocaleString()} → <b>${b.daily.toLocaleString()}</b>`:'再設一站即可估算路線流量'}`;
@@ -395,19 +394,28 @@ const gk=(la,ln)=>Math.floor(la*500)+':'+Math.floor(ln*500);
 function indexReal(){GRID={};REAL.forEach((s,i)=>{(GRID[gk(s[0],s[1])]=GRID[gk(s[0],s[1])]||[]).push(i)})}
 function nearReal(la,ln,max=40){if(!REAL.length)return null;let best=null,bd=max;const a=Math.floor(la*500),b=Math.floor(ln*500);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const k of GRID[(a+i)+':'+(b+j)]||[]){const d=hav([la,ln],REAL[k]);if(d<bd){bd=d;best=REAL[k]}}return best}
-async function loadReal(){
-  const key='busgame.stops.'+S.city;
-  try{const c=JSON.parse(localStorage.getItem(key));if(c&&Date.now()-c.t<30*864e5&&c.s.length){REAL=c.s;indexReal();realState='ok';drawReal();return}}catch(e){}
-  realState='loading';drawReal();const bb=city.bounds,q=`[out:csv(::lat,::lon,name;false;"\t")][timeout:90];node["highway"="bus_stop"](${bb[0][0]},${bb[0][1]},${bb[1][0]},${bb[1][1]});out;`;
-  for(const ep of OVERPASS){try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),60000);
-    const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});if(!res.ok)continue;
-    const txt=await res.text();REAL=txt.split('\n').map(l=>l.split('\t')).filter(a=>a.length>=2&&a[0]).map(a=>[+(+a[0]).toFixed(6),+(+a[1]).toFixed(6),(a[2]||'').trim()||'未命名站牌']);
-    if(!REAL.length)continue;indexReal();realState='ok';try{localStorage.setItem(key,JSON.stringify({t:Date.now(),s:REAL}))}catch(e){}drawReal();return}catch(e){}}
-  realState='fail';drawReal();
+/* 依畫面範圍分區載入（每格約 2 公里），載過的格子存在瀏覽器裡 30 天 */
+const CELL=.02,CELLS={};let fetching=false;
+const ck=(a,b)=>a+'_'+b;
+function rebuildReal(){REAL=[].concat(...Object.values(CELLS));indexReal()}
+function loadReal(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('busgame.rs.'+S.city+'.'))continue;const c=JSON.parse(localStorage.getItem(k));if(Date.now()-c.t<30*864e5)CELLS[k.split('.').pop()]=c.s}}catch(e){}rebuildReal();realState='ok';drawReal()}
+async function fetchCells(){
+  if(fetching||map.getZoom()<15)return;const b=map.getBounds(),need=[];
+  for(let a=Math.floor(b.getSouth()/CELL);a<=Math.floor(b.getNorth()/CELL);a++)for(let c=Math.floor(b.getWest()/CELL);c<=Math.floor(b.getEast()/CELL);c++)if(!CELLS[ck(a,c)])need.push([a,c]);
+  if(!need.length)return;fetching=true;realState='loading';drawLabel();
+  const s0=Math.min(...need.map(n=>n[0]))*CELL,w0=Math.min(...need.map(n=>n[1]))*CELL,n0=(Math.max(...need.map(n=>n[0]))+1)*CELL,e0=(Math.max(...need.map(n=>n[1]))+1)*CELL;
+  const q=`[out:csv(::lat,::lon,name;false;"\t")][timeout:25];node["highway"="bus_stop"](${s0.toFixed(4)},${w0.toFixed(4)},${n0.toFixed(4)},${e0.toFixed(4)});out;`;
+  let ok=false;
+  for(const ep of OVERPASS){try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
+    const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});clearTimeout(tm);if(!res.ok)continue;
+    const rows=(await res.text()).split('\n').map(l=>l.split('\t')).filter(a=>a.length>=2&&a[0]).map(a=>[+(+a[0]).toFixed(6),+(+a[1]).toFixed(6),(a[2]||'').trim()||'未命名站牌']);
+    for(const [a,c] of need){const cell=rows.filter(r=>Math.floor(r[0]/CELL)===a&&Math.floor(r[1]/CELL)===c);CELLS[ck(a,c)]=cell;try{localStorage.setItem('busgame.rs.'+S.city+'.'+ck(a,c),JSON.stringify({t:Date.now(),s:cell}))}catch(e){}}
+    ok=true;break}catch(e){}}
+  fetching=false;realState=ok?'ok':'fail';rebuildReal();drawReal();if(ok)fetchCells();
 }
+function drawLabel(){const el=$('realInfo'),z=map.getZoom();if(el)el.textContent=realState==='loading'?'正在載入這一帶的真實公車站…':realState==='fail'?'真實公車站暫時載入失敗，移動一下地圖會再試':z<15?'放大地圖就會顯示真實公車站':'藍色小點是現有公車站，設在上面免設站費'}
 function drawReal(){
-  realLayer.clearLayers();const z=map.getZoom(),el=$('realInfo');
-  if(el)el.textContent=realState==='loading'?'正在載入真實公車站…':realState==='fail'?'真實公車站載入失敗，重新整理再試一次':z<15?`已載入 ${REAL.length.toLocaleString()} 個真實公車站，放大地圖就會顯示`:`藍色小點是現有公車站，設在上面免設站費`;
+  realLayer.clearLayers();const z=map.getZoom();drawLabel();
   if(z<15||!REAL.length)return;const bd=map.getBounds().pad(.1);let n=0;
   for(const s of REAL){if(!bd.contains([s[0],s[1]]))continue;if(++n>1500)break;
     L.circleMarker([s[0],s[1]],{radius:z>=17?6:4,color:'#1d6fd6',weight:2,fillColor:'#fff',fillOpacity:.9,renderer:realRenderer}).bindTooltip(esc(s[2])+'（現有站牌）').on('click',e=>{L.DomEvent.stopPropagation(e);if(S.edit)addReal(s)}).addTo(realLayer)}
