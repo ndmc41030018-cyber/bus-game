@@ -406,7 +406,7 @@ function loadReal(){try{for(let i=0;i<localStorage.length;i++){const k=localStor
 async function fetchCells(){
   if(fetching||map.getZoom()<15)return;const b=map.getBounds(),need=[];
   for(let a=Math.floor(b.getSouth()/CELL);a<=Math.floor(b.getNorth()/CELL);a++)for(let c=Math.floor(b.getWest()/CELL);c<=Math.floor(b.getEast()/CELL);c++)if(!CELLS[ck(a,c)])need.push([a,c]);
-  if(!need.length)return;fetching=true;realState='loading';drawLabel();
+  if(!need.length)return;const c=map.getCenter(),cc=[c.lat/CELL,c.lng/CELL];need.sort((x,y)=>Math.hypot(x[0]+.5-cc[0],x[1]+.5-cc[1])-Math.hypot(y[0]+.5-cc[0],y[1]+.5-cc[1]));need.splice(1);fetching=true;realState='loading';drawLabel();
   const s0=Math.min(...need.map(n=>n[0]))*CELL,w0=Math.min(...need.map(n=>n[1]))*CELL,n0=(Math.max(...need.map(n=>n[0]))+1)*CELL,e0=(Math.max(...need.map(n=>n[1]))+1)*CELL;
   const q=`[out:csv(::lat,::lon,name;false;"|")][timeout:25];node["highway"="bus_stop"](${s0.toFixed(4)},${w0.toFixed(4)},${n0.toFixed(4)},${e0.toFixed(4)});out;`;
   let ok=false;
