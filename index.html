@@ -402,22 +402,23 @@ function nearReal(la,ln,max=40){if(!REAL.length)return null;let best=null,bd=max
 const CELL=.02,CELLS={};let fetching=false;
 const ck=(a,b)=>a+'_'+b;
 function rebuildReal(){REAL=[].concat(...Object.values(CELLS));indexReal()}
-function loadReal(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('busgame.rs.'+S.city+'.'))continue;const c=JSON.parse(localStorage.getItem(k));if(Date.now()-c.t<30*864e5)CELLS[k.split('.').pop()]=c.s}}catch(e){}rebuildReal();realState='ok';drawReal()}
+function loadReal(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('busgame.rs2.'+S.city+'.'))continue;const c=JSON.parse(localStorage.getItem(k));if(Date.now()-c.t<30*864e5)CELLS[k.split('.').pop()]=c.s}}catch(e){}rebuildReal();realState='ok';drawReal()}
 async function fetchCells(){
   if(fetching||map.getZoom()<15)return;const b=map.getBounds(),need=[];
   for(let a=Math.floor(b.getSouth()/CELL);a<=Math.floor(b.getNorth()/CELL);a++)for(let c=Math.floor(b.getWest()/CELL);c<=Math.floor(b.getEast()/CELL);c++)if(!CELLS[ck(a,c)])need.push([a,c]);
   if(!need.length)return;fetching=true;realState='loading';drawLabel();
   const s0=Math.min(...need.map(n=>n[0]))*CELL,w0=Math.min(...need.map(n=>n[1]))*CELL,n0=(Math.max(...need.map(n=>n[0]))+1)*CELL,e0=(Math.max(...need.map(n=>n[1]))+1)*CELL;
-  const q=`[out:csv(::lat,::lon,name;false;"\t")][timeout:25];node["highway"="bus_stop"](${s0.toFixed(4)},${w0.toFixed(4)},${n0.toFixed(4)},${e0.toFixed(4)});out;`;
+  const q=`[out:csv(::lat,::lon,name;false;"|")][timeout:25];node["highway"="bus_stop"](${s0.toFixed(4)},${w0.toFixed(4)},${n0.toFixed(4)},${e0.toFixed(4)});out;`;
   let ok=false;
   for(const ep of OVERPASS){try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
     const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});clearTimeout(tm);if(!res.ok)continue;
-    const rows=(await res.text()).split('\n').map(l=>l.split('\t')).filter(a=>a.length>=2&&a[0]).map(a=>[+(+a[0]).toFixed(6),+(+a[1]).toFixed(6),(a[2]||'').trim()||'未命名站牌']);
-    for(const [a,c] of need){const cell=rows.filter(r=>Math.floor(r[0]/CELL)===a&&Math.floor(r[1]/CELL)===c);CELLS[ck(a,c)]=cell;try{localStorage.setItem('busgame.rs.'+S.city+'.'+ck(a,c),JSON.stringify({t:Date.now(),s:cell}))}catch(e){}}
+    const rows=(await res.text()).split('\n').map(l=>l.split('|')).filter(a=>a.length>=2&&a[0]&&!isNaN(+a[0])).map(a=>[+(+a[0]).toFixed(6),+(+a[1]).toFixed(6),(a[2]||'').trim()||'未命名站牌']);
+    if(!rows.length)continue;
+    for(const [a,c] of need){const cell=rows.filter(r=>Math.floor(r[0]/CELL)===a&&Math.floor(r[1]/CELL)===c);CELLS[ck(a,c)]=cell;try{localStorage.setItem('busgame.rs2.'+S.city+'.'+ck(a,c),JSON.stringify({t:Date.now(),s:cell}))}catch(e){}}
     ok=true;break}catch(e){}}
-  fetching=false;realState=ok?'ok':'fail';rebuildReal();drawReal();if(ok)fetchCells();
+  fetching=false;realState=ok?'ok':'fail';rebuildReal();drawReal();if(ok)fetchCells();else{clearTimeout(window._rt);window._rt=setTimeout(fetchCells,15000)}
 }
-function drawLabel(){const el=$('realInfo'),z=map.getZoom();if(el)el.textContent=realState==='loading'?'正在載入這一帶的真實公車站…':realState==='fail'?'真實公車站暫時載入失敗，移動一下地圖會再試':z<15?'放大地圖就會顯示真實公車站':'藍色小點是現有公車站，設在上面免設站費'}
+function drawLabel(){const el=$('realInfo'),z=map.getZoom();if(el)el.textContent=realState==='loading'?'正在載入這一帶的真實公車站…':realState==='fail'?'公車站資料伺服器忙碌中，15 秒後自動重試':z<15?'放大地圖就會顯示真實公車站':'藍色小點是現有公車站，設在上面免設站費'}
 function drawReal(){
   realLayer.clearLayers();const z=map.getZoom();drawLabel();
   if(z<15||!REAL.length)return;const bd=map.getBounds().pad(.1);let n=0;
