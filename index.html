@@ -157,6 +157,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stops li>span small{display:block}
 .stops li::before{margin-right:4px}
 .stops li .x{min-width:26px}
+.stops li .x.cut.on{background:#d33;color:#fff;border-radius:6px}
 .segbars{display:flex;align-items:flex-end;gap:2px;height:70px;margin:6px 0 2px;padding:0 2px;border-bottom:1px solid var(--line)}
 .segbars i{flex:1 1 0;min-width:3px;border-radius:3px 3px 0 0;background:var(--mut);opacity:.45}
 .segbars i.hot{opacity:1}
@@ -501,7 +502,7 @@ function step(dt){
     // 產生乘客：每個方向各自往前走，來回線每站需求一半給去程、一半給回程
     if(now>=345&&now<1395){
       const q=qOf(r),f=r.kind==='loop'?1:.5;
-      const F=fareOf(r);lines(r).forEach((ids,d)=>{const n=ids.length,ws=ids.map(id=>demand(stopById(id))),ck=cumKm(r,d,ids.map(stopById)),ff=fareFn(F,ck);
+      const F=fareOf(r);lines(r).forEach((ids,d)=>{const n=ids.length,ws=ids.map(id=>demand(stopById(id))),sts=ids.map(stopById),ck=cumKm(r,d,sts),ff=fareFn(F,ck,F.type==='section'?posOf(r,sts):null,F.type==='section'?cutPositions(r,F):null);
         for(let i=0;i<n-1;i++){const k=r.id+':'+d+':'+i,share=1/liveAt(ids[i]).length,rest=ws.slice(i+1).reduce((a,b)=>a+b,0);
           T.acc[k]=(T.acc[k]||0)+ws[i]*share*f*.11*tf(now)*S.rep*dt;
           while(T.acc[k]>=1){T.acc[k]--;let x=Math.random()*rest,j=i+1;for(;j<n-1;j++){x-=ws[j];if(x<=0)break}
@@ -688,8 +689,16 @@ const TFI=(()=>{let s=0;for(let t=345;t<1395;t++)s+=tf(t);return s})();
 /* ===== 票價 ===== */
 const fareOf=r=>({...FARE_DEF,...(r.fare||{})});
 /* cum：每站從起點起算的公里數 */
-function fareFn(F,cum){const tot=cum.at(-1)||1;
-  if(F.type==='section'){const sec=x=>Math.max(0,Math.min(F.n-1,Math.floor(x/tot*F.n)));return (i,j)=>F.price*(sec(cum[j]-1e-6)-sec(cum[i])+1)}
+/* 分段點：以去程站序表示。自訂分段點放在某一站（緩衝站，兩段都算）；自動平均切分的分段點落在兩站之間（k-0.5） */
+function cutPositions(r,F){const O=lines(r)[0]||[];if(F.cuts&&F.cuts.length)return F.cuts.map(id=>O.indexOf(id)).filter(k=>k>0&&k<O.length-1).sort((a,b)=>a-b);
+  const cum=cumKm(r,0,O.map(stopById)),tot=cum.at(-1)||1,sec=x=>Math.max(0,Math.min(F.n-1,Math.floor(x/tot*F.n))),out=[];
+  for(let k=1;k<O.length;k++)if(sec(cum[k]-1e-6)!==sec(cum[k-1]))out.push(k-.5);return out}
+/* 把任何方向的站對應到去程站序（同一站、同名站，或最近的站） */
+function posOf(r,list){const O=(lines(r)[0]||[]).map(id=>({id,s:stopById(id)}));
+  return list.map(it=>{if(!it)return 0;let k=O.findIndex(o=>o.id===it.id);if(k>=0)return k;k=O.findIndex(o=>o.s&&it.name&&o.s.name===it.name);if(k>=0)return k;
+    let bi=0,bd=1e12;O.forEach((o,i)=>{if(!o.s)return;const x=hav([o.s.lat,o.s.lng],[it.lat,it.lng]);if(x<bd){bd=x;bi=i}});return bi})}
+function fareFn(F,cum,pos,cuts){
+  if(F.type==='section'){return (i,j)=>{const lo=Math.min(pos[i],pos[j]),hi=Math.max(pos[i],pos[j]);let c=0;for(const x of cuts)if(x>lo&&x<hi)c++;return F.price*(1+c)}}
   if(F.type==='distance')return (i,j)=>F.base+Math.max(0,Math.ceil(cum[j]-cum[i]-F.baseKm-1e-9))*F.perKm;
   return ()=>F.price}
 /* 乘客心中的合理票價：8 公里內 $15，之後每公里約 $1.5；比合理貴就少人搭，便宜就多人搭 */
@@ -697,16 +706,16 @@ const fairFare=km=>FARE+Math.max(0,km-8)*1.5;
 const fareEl=(f,km)=>Math.min(1.3,Math.max(.15,Math.pow(Math.max(1,f)/fairFare(km),-1.5)));
 function cumKm(r,d,ids){const tm=plans[r.id]?.tm,c=tm?.dirs?.[d]?.cum;if(c&&c.length===ids.length)return c.map(x=>x/1000);
   const out=[0];for(let i=1;i<ids.length;i++){const a=ids[i-1],b=ids[i];out.push(out.at(-1)+hav([a.lat,a.lng],[b.lat,b.lng])*1.3/1000)}return out}
-function fareDesc(r){const F=fareOf(r);return F.type==='section'?`${F.n} 段票，每段 $${F.price}`:F.type==='distance'?`里程計費，起程 $${F.base} 含 ${F.baseKm} 公里，之後每公里 $${F.perKm}`:`一段票 $${F.price}`}
-function fareRange(r){const ids=lines(r)[0]||[];if(ids.length<2)return null;const st=ids.map(stopById),f=fareFn(fareOf(r),cumKm(r,0,st)),n=ids.length;let lo=1e9;for(let i=0;i<n-1;i++)lo=Math.min(lo,f(i,i+1));return {lo,hi:f(0,n-1)}}
+function fareDesc(r){const F=fareOf(r);const nc=F.type==='section'?cutPositions(r,F).length+1:0;return F.type==='section'?`${nc} 段票，每段 $${F.price}`:F.type==='distance'?`里程計費，起程 $${F.base} 含 ${F.baseKm} 公里，之後每公里 $${F.perKm}`:`一段票 $${F.price}`}
+function fareRange(r){const ids=lines(r)[0]||[];if(ids.length<2)return null;const st=ids.map(stopById),F=fareOf(r),f=fareFn(F,cumKm(r,0,st),F.type==='section'?posOf(r,st.map((x,i)=>({...x,id:ids[i]}))):null,F.type==='section'?cutPositions(r,F):null),n=ids.length;let lo=1e9;for(let i=0;i<n-1;i++)lo=Math.min(lo,f(i,i+1));return {lo,hi:f(0,n-1)}}
 function est(r,extra){
   const sh=id=>1/(S.routes.filter(x=>!x.draft&&x!==r&&allIds(x).includes(id)).length+1);
-  const ls=lines(r).map(ids=>ids.map(id=>{const s=stopById(id);return {w:demand(s),share:sh(id),lat:s.lat,lng:s.lng}}));
+  const ls=lines(r).map(ids=>ids.map(id=>{const s=stopById(id);return {w:demand(s),share:sh(id),lat:s.lat,lng:s.lng,id,name:s.name}}));
   if(extra){const side=r.kind==='loop'?'out':(S.side||'both');
     if(r.kind==='loop'){if(ls[0].length>1)ls[0].splice(ls[0].length-1,0,extra);else{ls[0].push(extra);ls[0].push(ls[0][0])}}
     else{if(side!=='back')ls[0].push(extra);if(side!=='out')ls[1].unshift(extra)}}
   const k=.11*S.rep,f=r.kind==='loop'?1:.5,F=fareOf(r);let daily=0,mx=0,rev=0;const board=[],flows=[];
-  ls.forEach((ss,d)=>{const n=ss.length,gen=ss.map((s,i)=>i<n-1?s.w*s.share*k*f:0),ck=extra?cumKm({id:-1},d,ss):cumKm(r,d,ss),ff=fareFn(F,ck),od=[];
+  ls.forEach((ss,d)=>{const n=ss.length,gen=ss.map((s,i)=>i<n-1?s.w*s.share*k*f:0),ck=extra?cumKm({id:-1},d,ss):cumKm(r,d,ss),ff=fareFn(F,ck,F.type==='section'?posOf(r,ss):null,F.type==='section'?cutPositions(r,F):null),od=[];
     for(let i=0;i<n;i++){od.push(new Array(n).fill(0));if(i>=n-1)continue;const rest=ss.slice(i+1).reduce((a,s)=>a+s.w,0)||1;
       for(let j=i+1;j<n;j++){const p=ff(i,j),c=gen[i]*ss[j].w/rest*fareEl(p,ck[j]-ck[i]);od[i][j]=c;rev+=c*p}}
     board.push(od.map(row=>Math.round(row.reduce((a,b)=>a+b,0)*TFI)));daily+=od.reduce((a,row)=>a+row.reduce((x,y)=>x+y,0),0)*TFI;
@@ -728,8 +737,8 @@ function setDepot(lat,lng,name){const r=S.routes.find(x=>x.id===S.pickDepot);S.p
   r.depot={lat,lng,name:name||nameFor(lat,lng).replace(/附近$/,'')+'場站'};replan();drawStops();render();save();toast(r.name+' 的總站設在「'+r.depot.name+'」')}
 function fareBox(r){const F=fareOf(r),fr=fareRange(r),e=est(r),st=(k,lab,v,unit='')=>`<div class="row" style="gap:6px;margin:4px 0"><span style="min-width:7em">${lab}</span><button class="x" data-fs="${r.id}:${k}:-1" aria-label="減少">−</button><b style="min-width:4.5em;text-align:center">${unit==='$'?'$'+v:v+unit}</b><button class="x" data-fs="${r.id}:${k}:1" aria-label="增加">＋</button></div>`;
   return `<h3>票價</h3><div class="seg" role="group" aria-label="收費方式">${[['flat','一段票'],['section','分段票'],['distance','里程計費']].map(([k,n])=>`<button class="${F.type===k?'on':''}" data-ft="${r.id}:${k}">${n}</button>`).join('')}</div>
-   ${F.type==='flat'?st('price','票價',F.price,'$'):F.type==='section'?st('n','分幾段',F.n,' 段')+st('price','每段票價',F.price,'$'):st('base','起程票價',F.base,'$')+st('baseKm','起程含',F.baseKm,' 公里')+st('perKm','之後每公里',F.perKm,'$')}
-   <p class="mut" style="margin:4px 0">${fr?`坐一站 $${fr.lo}，坐全程 $${fr.hi}。`:''}預估每日 ${e.daily.toLocaleString()} 人、票收約 ${money(e.rev)}。${F.type==='section'?'分段點依里程平均切分，畫在匯出的路線圖上。':''}</p>`}
+   ${F.type==='flat'?st('price','票價',F.price,'$'):F.type==='section'?(F.cuts&&F.cuts.length?`<div class="row" style="gap:6px;margin:4px 0"><span>自訂分段點 ${cutPositions(r,F).length} 個，共 <b>${cutPositions(r,F).length+1} 段</b></span><button class="btn" data-cutauto="${r.id}">改回依里程平均切分</button></div>`:st('n','分幾段',F.n,' 段'))+st('price','每段票價',F.price,'$'):st('base','起程票價',F.base,'$')+st('baseKm','起程含',F.baseKm,' 公里')+st('perKm','之後每公里',F.perKm,'$')}
+   <p class="mut" style="margin:4px 0">${fr?`坐一站 $${fr.lo}，坐全程 $${fr.hi}。`:''}預估每日 ${e.daily.toLocaleString()} 人、票收約 ${money(e.rev)}。${F.type==='section'?(F.cuts&&F.cuts.length?'在去程清單按 ✂ 可以增減分段點。分段點那一站兩段都算（緩衝站），只坐到或從那站上車不用多付。':'目前依里程平均切分。想自己指定，在去程清單要分段的那一站按 ✂。'):''}</p>`}
 
 /* ===== 面板 ===== */
 const TABS=[['routes','路線','<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>'],
@@ -755,9 +764,10 @@ function hud(){$('hDay').textContent=S.day;$('hTime').textContent=hm(S.time);$('
 function rStats(r){const pl=plans[r.id],td=r.td||z();return {pl,td}}
 const openCost=r=>ROUTE_COST+allIds(r).filter(id=>stopById(id).unpaid).length*STOP_COST;
 function stopList(r,d,ids,board){
-  const editable=r.kind==='loop'||d===0||r.back;
+  const editable=r.kind==='loop'||d===0||r.back,F0=fareOf(r),cutOK=d===0&&F0.type==='section',cutSet=new Set(cutOK?cutPositions(r,F0).filter(Number.isInteger):[]);
   const opt=editable&&ids.length>=4?shortest(ids,r.kind==='loop'&&d===0):null,gain=opt?pathLen(ids,r.kind==='loop'&&d===0)-pathLen(opt,r.kind==='loop'&&d===0):0;
-  return `${editable&&ids.length>2?`<p class="mut" style="margin:4px 0">拖拉 ⠿ 可以調整順序。${gain>30?`<button class="btn" data-opt="${r.id}:${d}">自動排成最短路線（省約 ${(gain*1.3/1000).toFixed(1)} 公里）</button>`:ids.length>=4?'目前已是最短順序。':''}</p>`:''}<ul class="stops" style="color:${r.color}">${ids.map((id,i)=>{const s=stopById(id);return `<li ${editable?`draggable="true" data-sd="${r.id}:${d}:${i}"`:''}>${editable?'<span class="grip" aria-hidden="true">⠿</span>':''}<span style="color:var(--ink)"><button class="nm" data-loc="${id}" title="在地圖上定位這一站">📍 ${esc(s.name)}</button><button class="x" data-rnst="${id}" title="改站名" aria-label="改站名" style="min-width:22px;font-size:12px">✎</button> <small class="mut">${s.real?'現有站牌・':''}每日上車約 ${(board[i]||0).toLocaleString()} 人${s.shelter?'・候車亭':''}</small></span>
+  return `${editable&&ids.length>2?`<p class="mut" style="margin:4px 0">拖拉 ⠿ 可以調整順序。${gain>30?`<button class="btn" data-opt="${r.id}:${d}">自動排成最短路線（省約 ${(gain*1.3/1000).toFixed(1)} 公里）</button>`:ids.length>=4?'目前已是最短順序。':''}</p>`:''}<ul class="stops" style="color:${r.color}">${ids.map((id,i)=>{const s=stopById(id);return `<li ${editable?`draggable="true" data-sd="${r.id}:${d}:${i}"`:''}>${editable?'<span class="grip" aria-hidden="true">⠿</span>':''}<span style="color:var(--ink)"><button class="nm" data-loc="${id}" title="在地圖上定位這一站">📍 ${esc(s.name)}</button><button class="x" data-rnst="${id}" title="改站名" aria-label="改站名" style="min-width:22px;font-size:12px">✎</button> <small class="mut">${cutSet.has(i)?'<b style="color:#d33">分段點・</b>':''}${s.real?'現有站牌・':''}每日上車約 ${(board[i]||0).toLocaleString()} 人${s.shelter?'・候車亭':''}</small></span>
+    ${cutOK&&i>0&&i<ids.length-1?`<button class="x cut ${cutSet.has(i)?'on':''}" data-cut="${r.id}:${id}" title="${cutSet.has(i)?'取消分段點':'設為分段點'}" aria-pressed="${cutSet.has(i)}">✂</button>`:''}
     ${s.shelter||r.draft?'':`<button class="btn" data-sh="${id}" title="候車亭讓需求 +30%">蓋亭 $${SHELTER/1000}k</button>`}
     ${editable?`<button class="x" data-mv="${r.id}:${d}:${i}:-1" aria-label="往前移" ${i?'':'disabled'}>↑</button><button class="x" data-mv="${r.id}:${d}:${i}:1" aria-label="往後移" ${i<ids.length-1?'':'disabled'}>↓</button><button class="x" data-rm="${r.id}:${d}:${i}" aria-label="移除這站">✕</button>`:''}</li>`}).join('')}</ul>`}
 function pRoutes(){
@@ -913,8 +923,7 @@ function routeMapCanvas(r){const loop=r.kind==='loop',pl=plans[r.id],W=1600,per=
   c.fillStyle='#1b1b1b';c.font=`800 28px ${FT}`;c.fillText('票價　'+fareDesc(r),pad+30,221);
   if(!loop){c.font=`600 24px ${FT}`;c.textAlign='right';c.fillText(`去程 → 往 ${Bn}　　回程 ← 往 ${A}　　▶ 只停去程　◀ 只停回程`,W-pad-20,221);c.textAlign='left'}
   // 分段點（依去程里程）
-  let cuts=new Set();if(F.type==='section'){const O=lines(r)[0],cum=cumKm(r,0,O.map(stopById)),tot=cum.at(-1)||1,sec=x=>Math.min(F.n-1,Math.floor(x/tot*F.n));
-    for(let k=1;k<O.length;k++)if(sec(cum[k]-1e-6)!==sec(cum[k-1]))cuts.add(k)}
+  const cuts=new Set(),cutAt=new Set();if(F.type==='section')for(const x of cutPositions(r,F)){if(Number.isInteger(x))cutAt.add(x);else cuts.add(x+.5)}
   const span=W-pad*2-60,step=rows>1?span/(per-1):span/Math.max(1,items.length-1),x0=pad+30;let y=290;
   for(let row=0;row<rows;row++){const seg=items.slice(row*per,(row+1)*per),m=seg.length,ly=y+30;
     c.strokeStyle=r.color;c.lineWidth=14;c.lineCap='round';c.beginPath();c.moveTo(x0,ly);c.lineTo(x0+step*(m-1)+(row<rows-1?step*.5:0),ly);c.stroke();
@@ -922,6 +931,8 @@ function routeMapCanvas(r){const loop=r.kind==='loop',pl=plans[r.id],W=1600,per=
     seg.forEach((it,k)=>{const gi=row*per+k,x=x0+step*k,term=gi===0||gi===items.length-1;
       if(it.oi!=null&&cuts.has(it.oi)){const cx=x-step/2;c.save();c.setLineDash([8,6]);c.strokeStyle='#d33';c.lineWidth=3;c.beginPath();c.moveTo(cx,ly-48);c.lineTo(cx,ly+250);c.stroke();c.restore();
         c.fillStyle='#d33';c.font=`700 18px ${FT}`;c.textAlign='center';c.fillText('分段點',cx,ly-60)}
+      if(it.oi!=null&&cutAt.has(it.oi)){c.save();c.setLineDash([8,6]);c.strokeStyle='#d33';c.lineWidth=3;c.beginPath();c.moveTo(x,ly-48);c.lineTo(x,ly-22);c.stroke();c.restore();
+        c.fillStyle='#d33';c.font=`700 18px ${FT}`;c.textAlign='center';c.fillText('分段點',x,ly-60);c.beginPath();c.arc(x,ly,25,0,7);c.lineWidth=4;c.strokeStyle='#d33';c.stroke()}
       c.beginPath();c.arc(x,ly,term?20:14,0,7);c.fillStyle=term?r.color:'#fff';c.fill();c.lineWidth=6;c.strokeStyle=r.color;c.stroke();
       c.fillStyle=term?'#fff':'#333';c.font=`700 ${term?17:14}px ${FT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(String(gi+1),x,ly+1);
       let ty=ly+34;if(!loop&&it.o!==it.b){c.fillStyle=it.o?r.color:'#555';c.beginPath();c.roundRect(x-20,ty-2,40,26,6);c.fill();c.fillStyle='#fff';c.font=`800 18px ${FT}`;c.fillText(it.o?'▶':'◀',x,ty+11);ty+=34}
@@ -967,6 +978,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.fs){const [rid,k,v]=d.fs.split(':'),r=S.routes.find(x=>x.id===+rid),F=fareOf(r),lim={price:[5,60],n:[2,5],base:[5,60],baseKm:[1,20],perKm:[1,10]}[k];F[k]=Math.max(lim[0],Math.min(lim[1],F[k]+ +v));r.fare=F;render();save();return}
   if(d.depot){const id=+d.depot;S.pickDepot=S.pickDepot===id?null:id;if(S.pickDepot&&S.edit)setEdit(null);$('map').classList.toggle('editing',!!S.pickDepot);render();if(S.pickDepot)toast('點地圖上的位置當作總站（場站）');return}
   if(d.depot0){const r=S.routes.find(x=>x.id===+d.depot0);r.depot=null;replan();drawStops();render();save();return}
+  if(d.cut){const [rid,sid]=d.cut.split(':').map(Number),r=S.routes.find(x=>x.id===rid),F=fareOf(r);
+    let cs=F.cuts&&F.cuts.length?F.cuts.slice():[];
+    cs=cs.includes(sid)?cs.filter(x=>x!==sid):cs.concat(sid);r.fare={...F,cuts:cs};render();save();toast(cs.length?`分段點 ${cs.length} 個，共 ${cutPositions(r,r.fare).length+1} 段`:'沒有自訂分段點，改回依里程平均切分');return}
+  if(d.cutauto){const r=S.routes.find(x=>x.id===+d.cutauto);r.fare={...fareOf(r),cuts:[]};render();save();return}
   if(d.mv){const [rid,dd,i,v]=d.mv.split(':').map(Number),r=S.routes.find(x=>x.id===rid),arr=dd?r.back:r.stops,j=i+v;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];changed(r);return}
   if(d.ownback){const r=S.routes.find(x=>x.id===+d.ownback);r.back=r.stops.slice().reverse();changed(r);toast('回程站點可以自己增減了，設站時可選「只設回程」');return}
   if(d.kind){const [rid,kd]=d.kind.split(':'),r=S.routes.find(x=>x.id===+rid);r.kind=kd;if(kd==='loop')r.back=null;changed(r);if(S.edit===r.id)setEdit(r.id);return}
