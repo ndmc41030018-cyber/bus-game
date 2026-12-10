@@ -34,6 +34,7 @@ header{grid-column:1/-1;background:var(--head);color:#fff;display:flex;flex-wrap
 #map{position:relative;background:light-dark(#e8ece9,#1a2421);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:48px 48px}
 #map.editing{cursor:crosshair}
 .leaflet-container{font:inherit;background:transparent}
+.dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) saturate(.6)}
 .banner{position:absolute;z-index:500;left:12px;right:12px;top:12px;margin:auto;max-width:560px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--coral);border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 4px 14px rgb(0 0 0/.15)}
 .banner.edit{border-left-color:var(--ok);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .hs-label{font-size:12px;color:light-dark(#3b4c47,#b8cbc4);white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none}
@@ -162,7 +163,7 @@ function initMap(){
   map=L.map('map',{zoomControl:true,minZoom:city.minZoom,maxBounds:city.bounds,preferCanvas:false}).setView(city.center,city.zoom);
   const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
   let errs=0;
-  L1=L.tileLayer('https://{s}.basemaps.cartocdn.com/'+(dark?'dark_all':'rastertiles/voyager')+'/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
+  L1=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',className:dark?'dark-tiles':''}).addTo(map);
   L1.on('tileerror',()=>{if(++errs===4)banner('地圖底圖在這個預覽視窗裡無法載入，遊戲仍可正常玩。下載 HTML 檔用瀏覽器開啟，就能看到真實台北街道。')});
   city.hotspots.forEach(h=>{
     L.circle([h[1],h[2]],{radius:250+h[3]*45,stroke:false,fillColor:'#ff6f59',fillOpacity:.10,interactive:false}).addTo(map);
@@ -412,7 +413,7 @@ function pHelp(){return `<h2>怎麼玩</h2>
   <p><b>3. 營運賺錢。</b>乘客在站牌等車，每人收 $${FARE}。等超過 ${PATIENCE} 分鐘或擠不上車就會離開，口碑下降、明天人變少；服務好口碑上升，人越來越多。</p>
   <p><b>4. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
   <h3>經營小訣竅</h3><p>尖峰（07–09、17–19）需求是離峰的近兩倍，班距要密；深夜少發車省油錢。一輛車全天跑需要早晚兩位司機。電動巴士貴，但每公里成本只有柴油車的三分之一。</p>
-  <p class="mut">地圖：© OpenStreetMap 貢獻者、CARTO；道路路徑：OSRM。需求熱區與數值為遊戲設定，非真實運量。</p>`}
+  <p class="mut">地圖：© OpenStreetMap 貢獻者；道路路徑：OSRM。需求熱區與數值為遊戲設定，非真實運量。</p>`}
 
 /* ===== 事件 ===== */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;

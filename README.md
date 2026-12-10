@@ -14,6 +14,6 @@
 在 `index.html` 的 `CITIES` 設定裡新增一筆（中心座標、範圍、需求熱區）即可。
 
 ## 資料來源
-- 地圖：© OpenStreetMap 貢獻者、© CARTO
+- 地圖：© OpenStreetMap 貢獻者
 - 道路路徑：OSRM 公開示範服務
 - 需求熱區與數值為遊戲設定，非真實運量。
