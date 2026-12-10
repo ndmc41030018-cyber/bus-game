@@ -37,6 +37,7 @@ header{grid-column:1/-1;background:var(--head);color:#fff;display:flex;flex-wrap
 .dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) saturate(.6)}
 .banner{position:absolute;z-index:500;left:12px;right:12px;top:12px;margin:auto;max-width:560px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--coral);border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 4px 14px rgb(0 0 0/.15)}
 .banner.edit{border-left-color:var(--ok);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.realinfo{position:absolute;z-index:450;right:10px;bottom:22px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px;max-width:70%}
 .hs-label{font-size:12px;color:light-dark(#3b4c47,#b8cbc4);white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none}
 aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 nav{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
@@ -133,7 +134,7 @@ body.dragging .bus.dis{opacity:.25}
   <div class="stat"><small>口碑</small><b id="hRep">-</b></div>
   <div class="speed" id="speed" role="group" aria-label="遊戲速度"></div>
 </header>
-<div id="map"></div>
+<div id="map"><div class="realinfo" id="realInfo"></div></div>
 <aside>
   <nav id="tabs"></nav>
   <div id="panel"></div>
@@ -203,11 +204,12 @@ function initMap(){
     L.circle([h[1],h[2]],{radius:250+h[3]*45,stroke:false,fillColor:'#ff6f59',fillOpacity:.10,interactive:false}).addTo(map);
     L.marker([h[1],h[2]],{icon:L.divIcon({className:'hs-label',html:esc(h[0]),iconSize:null,iconAnchor:[-6,8]}),interactive:false,keyboard:false}).addTo(map);
   });
-  routeLayer=L.layerGroup().addTo(map);stopLayer=L.layerGroup().addTo(map);busLayer=L.layerGroup().addTo(map);
-  map.on('click',e=>{if(S.edit)addStopAt(e.latlng.lat,e.latlng.lng)});
+  realRenderer=L.canvas({padding:.2});routeLayer=L.layerGroup().addTo(map);stopLayer=L.layerGroup().addTo(map);busLayer=L.layerGroup().addTo(map);
+  map.on('click',e=>{if(!S.edit)return;const rs=nearReal(e.latlng.lat,e.latlng.lng);rs?addReal(rs):addStopAt(e.latlng.lat,e.latlng.lng)});
+  realLayer=L.layerGroup().addTo(map);map.on('moveend zoomend',drawReal);loadReal();
   map.on('mousemove',e=>{const tip=$('tip');if(!S.edit){tip.hidden=true;return}const r=S.routes.find(x=>x.id===S.edit);if(!r)return;
-    const w=demand({lat:e.latlng.lat,lng:e.latlng.lng}),a=est(r),b=est(r,{w,share:1}),own=Math.round(w*.11*S.rep*TFI);
-    tip.innerHTML=`在這裡設站<br>本站預估每日上車 <b>${b.board.at(-1).toLocaleString()}</b> 人<br>${r.stops.length?`路線每日乘客 ${a.daily.toLocaleString()} → <b>${b.daily.toLocaleString()}</b>`:'再設一站即可估算路線流量'}`;
+    const rs=nearReal(e.latlng.lat,e.latlng.lng),la=rs?rs[0]:e.latlng.lat,ln=rs?rs[1]:e.latlng.lng,w=demand({lat:la,lng:ln}),a=est(r),b=est(r,{w,share:1});
+    tip.innerHTML=`${rs?`現有公車站「<b>${esc(rs[2])}</b>」<br><span class="good">免設站費</span>`:`在這裡設新站（$${STOP_COST.toLocaleString()}）`}<br>本站預估每日上車 <b>${b.board.at(-1).toLocaleString()}</b> 人<br>${r.stops.length?`路線每日乘客 ${a.daily.toLocaleString()} → <b>${b.daily.toLocaleString()}</b>`:'再設一站即可估算路線流量'}`;
     tip.hidden=false;tip.style.left=Math.min(innerWidth-250,e.originalEvent.clientX+16)+'px';tip.style.top=(e.originalEvent.clientY+16)+'px'});
   map.on('mouseout',()=>{$('tip').hidden=true});
 }
@@ -386,17 +388,45 @@ function endDay(){
 /* ===== 操作 ===== */
 function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),400)},2600)}
 function spend(v,what){if(S.money<v){toast(`資金不足，${what}需要 ${money(v)}`);return false}S.money-=v;return true}
+/* ===== 真實公車站（OpenStreetMap highway=bus_stop），存在瀏覽器快取 30 天 ===== */
+let REAL=[],GRID={},realLayer,realState='loading';
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+const gk=(la,ln)=>Math.floor(la*500)+':'+Math.floor(ln*500);
+function indexReal(){GRID={};REAL.forEach((s,i)=>{(GRID[gk(s[0],s[1])]=GRID[gk(s[0],s[1])]||[]).push(i)})}
+function nearReal(la,ln,max=40){if(!REAL.length)return null;let best=null,bd=max;const a=Math.floor(la*500),b=Math.floor(ln*500);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const k of GRID[(a+i)+':'+(b+j)]||[]){const d=hav([la,ln],REAL[k]);if(d<bd){bd=d;best=REAL[k]}}return best}
+async function loadReal(){
+  const key='busgame.stops.'+S.city;
+  try{const c=JSON.parse(localStorage.getItem(key));if(c&&Date.now()-c.t<30*864e5&&c.s.length){REAL=c.s;indexReal();realState='ok';drawReal();return}}catch(e){}
+  realState='loading';drawReal();const bb=city.bounds,q=`[out:csv(::lat,::lon,name;false;"\t")][timeout:90];node["highway"="bus_stop"](${bb[0][0]},${bb[0][1]},${bb[1][0]},${bb[1][1]});out;`;
+  for(const ep of OVERPASS){try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),60000);
+    const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});if(!res.ok)continue;
+    const txt=await res.text();REAL=txt.split('\n').map(l=>l.split('\t')).filter(a=>a.length>=2&&a[0]).map(a=>[+(+a[0]).toFixed(6),+(+a[1]).toFixed(6),(a[2]||'').trim()||'未命名站牌']);
+    if(!REAL.length)continue;indexReal();realState='ok';try{localStorage.setItem(key,JSON.stringify({t:Date.now(),s:REAL}))}catch(e){}drawReal();return}catch(e){}}
+  realState='fail';drawReal();
+}
+function drawReal(){
+  realLayer.clearLayers();const z=map.getZoom(),el=$('realInfo');
+  if(el)el.textContent=realState==='loading'?'正在載入真實公車站…':realState==='fail'?'真實公車站載入失敗，重新整理再試一次':z<15?`已載入 ${REAL.length.toLocaleString()} 個真實公車站，放大地圖就會顯示`:`藍色小點是現有公車站，設在上面免設站費`;
+  if(z<15||!REAL.length)return;const bd=map.getBounds().pad(.1);let n=0;
+  for(const s of REAL){if(!bd.contains([s[0],s[1]]))continue;if(++n>1500)break;
+    L.circleMarker([s[0],s[1]],{radius:z>=17?6:4,color:'#1d6fd6',weight:2,fillColor:'#fff',fillOpacity:.9,renderer:realRenderer}).bindTooltip(esc(s[2])+'（現有站牌）').on('click',e=>{L.DomEvent.stopPropagation(e);if(S.edit)addReal(s)}).addTo(realLayer)}
+}
+let realRenderer;
 function nameFor(lat,lng){let best=null,bd=1e9;for(const h of city.hotspots){const d=hav([lat,lng],[h[1],h[2]]);if(d<bd){bd=d;best=h[0]}}
   let base=bd<450?best:best+'周邊',n=base,k=2;while(S.stops.some(s=>s.name===n))n=base+k++;return n}
 function addStopAt(lat,lng){const r=S.routes.find(x=>x.id===S.edit);if(!r)return;if(!r.draft&&!spend(STOP_COST,'設站'))return;
   const st={id:S.nextStop++,name:nameFor(lat,lng),lat,lng,shelter:false,unpaid:!!r.draft};S.stops.push(st);r.stops.push(st.id);changed(r)}
+function addReal(rs){const r=S.routes.find(x=>x.id===S.edit);if(!r)return;
+  const ex=S.stops.find(s=>Math.abs(s.lat-rs[0])<1e-6&&Math.abs(s.lng-rs[1])<1e-6);if(ex)return addExisting(ex.id);
+  const st={id:S.nextStop++,name:rs[2],lat:rs[0],lng:rs[1],shelter:false,real:true};S.stops.push(st);r.stops.push(st.id);toast('設在現有站牌「'+rs[2]+'」，免設站費');changed(r)}
 function addExisting(id){const r=S.routes.find(x=>x.id===S.edit);if(!r||r.stops.at(-1)===id)return;r.stops.push(id);changed(r)}
 function changed(r){r.path=null;r.legs=null;delete T.q[r.id];T.trips=T.trips.filter(t=>t.r!==r.id);
   S.stops=S.stops.filter(s=>S.routes.some(x=>x.stops.includes(s.id))||S.routes.find(x=>x.id===S.edit)?.stops.includes(s.id));
   replan();drawStops();drawRoutes();render();save();route(r)}
 function setEdit(id){S.edit=id;$('map').classList.toggle('editing',!!id);let b=document.querySelector('.banner.edit');
   if(id){const r=S.routes.find(x=>x.id===id);if(!b){b=document.createElement('div');b.className='banner edit';$('map').appendChild(b)}
-    b.innerHTML=`<span style="flex:1">正在${r.draft?'規劃':'編輯'} <b>${esc(r.name)}</b>：點地圖設新站${r.draft?'（開通時才付費）':'（$'+STOP_COST.toLocaleString()+'）'}，點既有站點可共用。游標旁會顯示該處的預估流量。</span><button class="btn pri" id="doneEdit">完成</button>`;$('doneEdit').onclick=()=>setEdit(null)}
+    b.innerHTML=`<span style="flex:1">正在${r.draft?'規劃':'編輯'} <b>${esc(r.name)}</b>：放大地圖，點藍色的現有公車站免設站費；點其他地方設新站${r.draft?'（開通時才付費）':'（$'+STOP_COST.toLocaleString()+'）'}。游標旁會顯示該處的預估流量。</span><button class="btn pri" id="doneEdit">完成</button>`;$('doneEdit').onclick=()=>setEdit(null)}
   else{if(b)b.remove();$('tip').hidden=true}render()}
 
 /* ===== 預估流量（班次充足時的潛在需求） ===== */
@@ -438,11 +468,11 @@ function pRoutes(){
       ${r.draft?'':`<button class="btn" data-sel="${r.id}">${sel?'收起':'管理'}</button>`}</div>
       ${r.draft?estBox(r):`<div class="kv"><div><small>今日載客</small><b>${td.board.toLocaleString()}</b></div><div><small>今日票收</small><b>${money(td.rev)}</b></div><div><small>調度車輛</small><b>${r.buses.length} 輛</b></div><div><small>缺班</small><b class="${pl.miss?'bad':''}">${pl.miss}</b></div></div>`}
       ${sel?`${r.draft?'':estBox(r)}<label class="mut" for="rn">路線名稱</label><div class="row"><input id="rn" value="${esc(r.name)}" maxlength="10" style="width:9em"><button class="btn" data-ren="${r.id}">改名</button></div>
-      <ul class="stops" style="color:${r.color}">${r.stops.map((id,i)=>{const s=stopById(id);return `<li><span style="color:var(--ink)">${esc(s.name)} <small class="mut">預估每日上車 ${(e.board[i]||0).toLocaleString()} 人${s.shelter?'・候車亭':''}</small></span>
+      <ul class="stops" style="color:${r.color}">${r.stops.map((id,i)=>{const s=stopById(id);return `<li><span style="color:var(--ink)">${esc(s.name)} <small class="mut">${s.real?'現有站牌・':''}預估每日上車 ${(e.board[i]||0).toLocaleString()} 人${s.shelter?'・候車亭':''}</small></span>
         ${s.shelter||r.draft?'':`<button class="btn" data-sh="${id}" title="候車亭讓需求 +30%">蓋亭 $${SHELTER/1000}k</button>`}<button class="x" data-rm="${r.id}:${i}" aria-label="移除這站">✕</button></li>`}).join('')||''}</ul>${r.stops.length?'':'<p class="mut">還沒有站點，點地圖設第一站。</p>'}
       <div class="row"><button class="btn ${r.draft?'':'pri'}" data-edit="${r.id}">${S.edit===r.id?'編輯中…':'在地圖上加站'}</button>
       ${r.draft?`<button class="btn pri" data-open="${r.id}" ${r.stops.length<2?'disabled':''}>確認開通 ${money(openCost(r))}</button><button class="btn warn" data-del="${r.id}">放棄規劃</button>`:`<button class="btn" data-go="${r.id}">排班</button><button class="btn warn" data-del="${r.id}">刪除路線</button>`}</div>`:''}</div>`}).join('');
-  return `<h2>我的路線</h2><p class="mut">先免費規劃路線、看預估流量，覺得划算再付費開通（開路 ${money(ROUTE_COST)}＋每站 ${money(STOP_COST)}）。</p>${cards}
+  return `<h2>我的路線</h2><p class="mut">先免費規劃路線、看預估流量，覺得划算再付費開通（開路 ${money(ROUTE_COST)}＋新設站每站 ${money(STOP_COST)}，設在現有公車站免費）。</p>${cards}
    <button class="btn pri" id="newR">＋ 規劃新路線</button>`;
 }
 function pSched(){
@@ -510,7 +540,7 @@ function pReport(){
    <h3>存檔</h3><p class="mut">進度自動存在這個瀏覽器裡。</p><button class="btn warn" id="reset">重新開始遊戲</button>`;
 }
 function pHelp(){return `<h2>怎麼玩</h2>
-  <p><b>1. 規劃路線。</b>在「路線」按「規劃新路線」，點地圖設站。規劃階段免費，游標旁會即時顯示在那裡設站的預估上車人數，路線卡片也會算出每日乘客、尖峰最擠路段和建議班距。覺得划算再按「確認開通」付費。</p>
+  <p><b>1. 規劃路線。</b>在「路線」按「規劃新路線」，點地圖設站。地圖放大後會出現藍色的真實公車站（資料來自 OpenStreetMap），設在現有站牌免設站費。規劃階段免費，游標旁會即時顯示在那裡設站的預估上車人數，路線卡片也會算出每日乘客、尖峰最擠路段和建議班距。覺得划算再按「確認開通」付費。</p>
   <p><b>2. 排點。</b>「排班」有兩種方式：<b>班距排法</b>是每個時段設定幾分鐘一班；<b>固定班次</b>是自己輸入每一班的發車時刻。系統會算出一趟來回要多久、每時段需要幾輛車，並畫出車輛運用圖；車或司機不夠，那些班次就會缺班。</p>
   <p><b>3. 營運賺錢。</b>乘客在站牌等車，每人收 $${FARE}。等超過 ${PATIENCE} 分鐘或擠不上車就會離開，口碑下降、明天人變少；服務好口碑上升，人越來越多。</p>
   <p><b>4. 調度車輛。</b>每台車都有車號。在「排班」把車號拖進路線就完成調度，一條路線可以混用不同車型，同一台車也能同時調度到多條路線，系統會自動接續班次。路線可設定允許的車型，不符合的車會反灰。</p><p><b>5. 司機工時。</b>每個班次發車前 30 分到收班後 30 分算工時，中間更長的休息不算；每人每天最多 10 小時，超過 8 小時算加班。</p><p><b>6. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
