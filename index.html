@@ -162,7 +162,7 @@ function initMap(){
   map=L.map('map',{zoomControl:true,minZoom:city.minZoom,maxBounds:city.bounds,preferCanvas:false}).setView(city.center,city.zoom);
   const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
   let errs=0;
-  L1=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/'+(dark?'dark_all':'voyager')+'/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
+  L1=L.tileLayer('https://{s}.basemaps.cartocdn.com/'+(dark?'dark_all':'rastertiles/voyager')+'/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
   L1.on('tileerror',()=>{if(++errs===4)banner('地圖底圖在這個預覽視窗裡無法載入，遊戲仍可正常玩。下載 HTML 檔用瀏覽器開啟，就能看到真實台北街道。')});
   city.hotspots.forEach(h=>{
     L.circle([h[1],h[2]],{radius:250+h[3]*45,stroke:false,fillColor:'#ff6f59',fillOpacity:.10,interactive:false}).addTo(map);
