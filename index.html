@@ -533,6 +533,7 @@ function replan(){
   const all=[];
   for(const r of S.routes){
     const tm=timing(r),deps=r.stops.length>1&&!r.draft&&!(r.mission&&S.day<r.mission.start)?dispatches(r):[];
+    if(r.mission&&S.day<r.mission.start)r._pv=dispatches(r);else delete r._pv;
     const trips=deps.map(t=>({t,end:t+tm.cyc,r:r.id,b:null,d:null,why:''}));
     const need=PER.map(p=>{const c=deps.filter(t=>t>=p[0]&&t<p[1]).length;return c?Math.ceil(tm.cyc*c/(p[1]-p[0])):0});
     plans[r.id]={tm,trips,need,miss:0};all.push(...trips);
@@ -664,9 +665,14 @@ function mStop(p){const rs=REAL.length?nearReal(p[1],p[2],400):null;if(rs)return
 function acceptOffer(id){const M=S.missions,o=M.offers.find(x=>x.id===id);if(!o)return;M.offers=M.offers.filter(x=>x!==o);
   const a=mStop(o.from),b=mStop(o.to),rid=S.nextRoute++;
   const r={id:rid,name:'專'+o.id,color:MCOL,stops:[a,b],hw:[0,0,0,0,0],mode:'fixed',times:o.times.slice(),allow:o.need?[o.need]:ALLC.slice(),buses:[],kind:'two',back:null,geo:{},
-    mission:{...o,start:S.day+1,end:S.day+o.days,res:[]}};
-  S.routes.push(r);M.active.push(rid);selR=rid;replan();drawStops();drawRoutes();render();save();route(r);
-  toast(`接下「${o.from[0]} → ${o.to[0]}」通勤專車，明天開始。到排班把${o.need?BUS[o.need].n:'車輛'}拖進「${r.name}」`)}
+    mission:{...o,start:0,end:0,res:[]}};
+  // 來得及趕上今天第一班（至少提前 10 分鐘）就今天開始，否則明天開始
+  const today=S.time<Math.min(...o.times)-10;r.mission.start=S.day+(today?0:1);r.mission.end=r.mission.start+o.days-1;
+  // 有閒置且車型符合的車就先自動派上去，玩家可以再調整
+  const idle=S.buses.filter(b=>!busRoutes(b).length&&canRun(b,r)),needN=Math.max(1,Math.ceil(timing(r).cyc/Math.max(15,Math.min(...o.times.slice(1).map((t,i)=>t-o.times[i]).filter(x=>x>0),60))));
+  r.buses=idle.slice(0,needN).map(b=>b.id);
+  S.routes.push(r);M.active.push(rid);selR=rid;tab='sched';replan();drawStops();drawRoutes();render();save();route(r);
+  toast(`接下「${o.from[0]} → ${o.to[0]}」通勤專車，${today?'今天':'明天'}開始，${o.times.length} 個班次已排進「${r.name}」的排班表`+(r.buses.length?`，先派了 ${r.buses.length} 輛閒置車`:`。請把${o.need?BUS[o.need].n:'車輛'}拖進去`))}
 function dropMission(rid,why){const r=S.routes.find(x=>x.id===rid);if(!r)return;S.routes=S.routes.filter(x=>x!==r);S.missions.active=S.missions.active.filter(x=>x!==rid);
   S.stops=S.stops.filter(s=>S.routes.some(x=>allIds(x).includes(s.id)));T.trips=T.trips.filter(t=>t.r!==rid);if(selR===rid)selR=null}
 /* 每天結算：準點完成的班次才算錢，完成率不到八成這天不給錢、口碑下降 */
@@ -691,7 +697,7 @@ function pMission(){const M=S.missions;const tl=t=>t.map(hm).join('、');
     <p style="margin:0">今天排得出 <b class="${ok/m.times.length<.8?'bad':'good'}">${ok}/${m.times.length}</b> 班・已調度 ${r.buses.length} 輛${m.need?'（限'+BUS[m.need].n+'）':''}</p>
     ${m.res.length?`<p class="mut" style="margin:2px 0">每日完成率：${m.res.map(x=>Math.round(x*100)+'%').join('、')}</p>`:''}
     <div class="row"><button class="btn pri" data-go="${r.id}">去排班配車</button><button class="btn warn" data-mdrop="${r.id}">放棄任務</button></div></div>`};
-  return `<h2>市府委託任務</h2><p class="mut">市府和機關會不定時委託通勤專車。接單後隔天開始，照指定時刻發車，車上是委託單位的通勤員工（不收票），每準時開出一班就付錢；一天完成不到八成不給錢、口碑下降。全部準時完成另有獎金。</p>
+  return `<h2>市府委託任務</h2><p class="mut">市府和機關會不定時委託通勤專車。接單時如果還趕得上今天第一班就當天開始，否則隔天開始；班次會自動排進排班表，有閒置車也會先幫你派上去。照指定時刻發車，車上是委託單位的通勤員工（不收票），每準時開出一班就付錢；一天完成不到八成不給錢、口碑下降。全部準時完成另有獎金。</p>
    <h3>進行中</h3>${M.active.length?M.active.map(act).join(''):'<p class="mut">目前沒有進行中的任務。</p>'}
    <h3>新訂單</h3>${M.offers.length?M.offers.map(offer).join(''):'<p class="mut">目前沒有新訂單，過幾天再看看。</p>'}
    <p class="mut">已完成 ${M.done} 件，累計任務收入 ${money(M.earned)}。</p>`}
@@ -960,7 +966,8 @@ function pSched(){
    ${pDispatch(r)}
    <div class="kv"><div><small>全日班次</small><b>${pl.trips.length}</b></div><div><small>缺班</small><b class="${pl.miss?'bad':'good'}">${pl.miss}</b></div><div><small>全日里程</small><b>${Math.round((pl.trips.length-pl.miss)*pl.tm.km)} km</b></div></div>
    <h3>車輛運用圖</h3><div class="fig"><svg id="gantt" role="img" aria-label="每輛車一天的班次時間"></svg></div>
-   <h3>發車時刻（紅色＝缺班，滑過看原因${fx?'；點一下可刪除':''}）</h3><div class="deps">${pl.trips.map(x=>fx?`<button class="${x.b==null?'miss':x.t<S.time?'done':''}" title="${x.b==null?x.why:''}" data-tdel="${x.t}" aria-label="刪除 ${hm(x.t)}">${hm(x.t)}</button>`:`<span class="${x.b==null?'miss':x.t<S.time?'done':''}" title="${x.b==null?x.why:esc(busById(x.b)?.no||'')+'・司機 '+(x.d+1)+' 號'}">${hm(x.t)}</span>`).join('')}</div>`;
+   ${r.mission?`<div class="card" style="border-left:4px solid ${MCOL}"><b>市府任務班表</b>（${S.day<r.mission.start?'明天開始':'第 '+(S.day-r.mission.start+1)+' / '+r.mission.days+' 天'}）<p class="mut" style="margin:4px 0">委託單位指定的 ${r.mission.times.length} 班已自動排好：${r.mission.times.map(hm).join('、')}。只要在上面「調度車輛」把車放進來就會發車。${S.day<r.mission.start?'今天的第一班已經來不及，從明天開始跑，今天不會發車。':''}</p></div>`:''}
+   <h3>發車時刻（紅色＝缺班，滑過看原因${fx?'；點一下可刪除':''}）</h3>${r._pv?`<div class="deps">${r._pv.map(t=>`<span class="done" title="明天開始">${hm(t)}</span>`).join('')}</div><p class="mut">（灰色＝明天開始的班次）</p>`:''}<div class="deps">${pl.trips.map(x=>fx?`<button class="${x.b==null?'miss':x.t<S.time?'done':''}" title="${x.b==null?x.why:''}" data-tdel="${x.t}" aria-label="刪除 ${hm(x.t)}">${hm(x.t)}</button>`:`<span class="${x.b==null?'miss':x.t<S.time?'done':''}" title="${x.b==null?x.why:esc(busById(x.b)?.no||'')+'・司機 '+(x.d+1)+' 號'}">${hm(x.t)}</span>`).join('')}</div>`;
 }
 function busChip(b,r,inZone){const rs=busRoutes(b),ok=canRun(b,r),dis=!inZone&&!ok;
   return `<button class="bus ${dis?'dis':''} t-${b.type}" ${dis?'disabled aria-disabled="true" title="'+esc(r.name)+'不允許'+BUS[b.type].n+'"':'draggable="true"'} data-bus="${b.id}" data-in="${inZone?1:0}" aria-label="${esc(b.no)} ${BUS[b.type].n}${inZone?'，點一下移出':''}">
