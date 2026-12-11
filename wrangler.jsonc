@@ -1,0 +1,8 @@
+{
+  // Cloudflare Workers 靜態網站設定：整個資料夾就是遊戲本體
+  "name": "bus-game",
+  "compatibility_date": "2026-12-11",
+  "assets": {
+    "directory": "."
+  }
+}
