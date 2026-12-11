@@ -736,7 +736,7 @@ const inBundle=(la,ln)=>{const b=city.bundleBox;if(BUNDLED&&b&&inBox(b,la,ln))re
 const decodeStops=j=>{const names=j.names.split('\n'),c=j.code,out=[];for(let i=0;i+9<=c.length;i+=9){const la=parseInt(c.slice(i,i+3),36),ln=parseInt(c.slice(i+3,i+6),36),k=parseInt(c.slice(i+6,i+9),36);out.push([+(j.origin[0]+la/j.scale).toFixed(5),+(j.origin[1]+ln/j.scale).toFixed(5),names[k]||'未命名站牌'])}return out};
 async function loadRegions(){if(!map||map.getZoom()<12)return;const v=map.getBounds().pad(.2),want=REGIONS.filter(r=>!REG[r.k]&&r.box.some(b=>v.intersects(L.latLngBounds(b))));if(!want.length)return;
   realState='loading';drawLabel();
-  await Promise.all(want.map(async r=>{REG[r.k]='loading';try{const res=await fetch('stops-tw-'+r.k+'.json');if(!res.ok)throw 0;BASE=BASE.concat(decodeStops(await res.json()));REG[r.k]='ok'}catch(e){REG[r.k]=null}}));
+  await Promise.all(want.map(async r=>{REG[r.k]='loading';try{const res=await fetch('stops-tw-'+r.k+'.json');if(!res.ok)throw 0;const arr=decodeStops(await res.json());BASE=BASE.concat(arr);REG[r.k]='ok'}catch(e){REG[r.k]=null}}));
   rebuildReal();realState='ok';drawReal()}
 function rebuildReal(){REAL=BASE.concat(...Object.values(CELLS));indexReal()}
 let BUNDLED=false;
