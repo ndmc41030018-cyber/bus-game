@@ -404,7 +404,7 @@ function initMap(){
   const jc=L.control({position:'topright'});jc.onAdd=()=>{const d=L.DomUtil.create('div','jump');d.innerHTML=`<select aria-label="移動到縣市"><option value="">📍 移動到縣市…</option>${JUMP.map((j,i)=>`<option value="${i}">${j[0]}</option>`).join('')}</select>`;L.DomEvent.disableClickPropagation(d);d.querySelector('select').onchange=e=>{const j=JUMP[+e.target.value];if(j)map.setView([j[1],j[2]],j[3]);e.target.value=''};return d};jc.addTo(map);
   window.onMapClick=e=>{if(S.pickDepot){const rs=nearReal(e.latlng.lat,e.latlng.lng);setDepot(e.latlng.lat,e.latlng.lng,rs?rs[2]+'場站':null);return}if(!S.edit)return;const rs=nearReal(e.latlng.lat,e.latlng.lng);rs?addReal(rs):addStopAt(e.latlng.lat,e.latlng.lng)};
   map.on('popupclose',()=>{pendingSide=null});
-  realLayer=L.layerGroup().addTo(map);map.on('moveend',()=>{drawReal();fetchCells()});loadReal();
+  realLayer=L.layerGroup().addTo(map);map.on('moveend',async()=>{drawReal();await loadRegions();fetchCells()});loadReal();
   map.on('mousemove',e=>{const tip=$('tip');if(!S.edit){tip.hidden=true;return}const r=S.routes.find(x=>x.id===S.edit);if(!r)return;
     const rs=nearReal(e.latlng.lat,e.latlng.lng),la=rs?rs[0]:e.latlng.lat,ln=rs?rs[1]:e.latlng.lng,w=demand({lat:la,lng:ln}),a=est(r),b=est(r,{w,share:1,lat:la,lng:ln});
     tip.innerHTML=`${rs?`現有公車站「<b>${esc(rs[2])}</b>」<br><span class="good">免設站費</span>`:`在這裡設新站（$${STOP_COST.toLocaleString()}）`}<br>需求指數 ${w.toFixed(1)}<br>${r.stops.length?`路線每日乘客 ${a.daily.toLocaleString()} → <b>${b.daily.toLocaleString()}</b>（+${Math.max(0,b.daily-a.daily).toLocaleString()}）`:'再設一站即可估算路線流量'}`;
@@ -728,17 +728,25 @@ function nearReal(la,ln,max=40){if(!REAL.length)return null;let best=null,bd=max
 /* 依畫面範圍分區載入（每格約 2 公里），載過的格子存在瀏覽器裡 30 天 */
 const CELL=.02,CELLS={};let fetching=false;
 const ck=(a,b)=>a+'_'+b;
-let BASE=[];const inBundle=(la,ln)=>{const b=city.bundleBox;return BUNDLED&&b&&la>=b[0][0]&&la<=b[1][0]&&ln>=b[0][1]&&ln<=b[1][1]};
+let BASE=[];const inBox=(b,la,ln)=>la>=b[0][0]&&la<=b[1][0]&&ln>=b[0][1]&&ln<=b[1][1];
+/* 全台其他地區的站牌依區域分檔（OpenStreetMap 2026-12 匯出），地圖移到哪一區才下載那一區 */
+const REGIONS=[{k:'n',n:'桃竹・宜蘭',box:[[[24.0,121.0],[25.12,121.88]]]},{k:'c1',n:'中部',box:[[[24.0,120.37],[24.95,121.0]]]},{k:'c2',n:'雲嘉南・花蓮',box:[[[23.0,120.03],[24.0,121.63]]]},{k:'s',n:'高屏・台東',box:[[[21.9,120.14],[23.0,121.57]]]},{k:'k',n:'離島',box:[[[23.1,119.3],[23.85,119.75]],[[24.38,118.2],[24.53,118.5]],[[25.9,119.85],[26.4,120.55]]]}];
+const REG={};
+const inBundle=(la,ln)=>{const b=city.bundleBox;if(BUNDLED&&b&&inBox(b,la,ln))return true;return REGIONS.some(r=>REG[r.k]==='ok'&&r.box.some(x=>inBox(x,la,ln)))};
+const decodeStops=j=>{const names=j.names.split('\n'),c=j.code,out=[];for(let i=0;i+9<=c.length;i+=9){const la=parseInt(c.slice(i,i+3),36),ln=parseInt(c.slice(i+3,i+6),36),k=parseInt(c.slice(i+6,i+9),36);out.push([+(j.origin[0]+la/j.scale).toFixed(5),+(j.origin[1]+ln/j.scale).toFixed(5),names[k]||'未命名站牌'])}return out};
+async function loadRegions(){if(!map||map.getZoom()<12)return;const v=map.getBounds().pad(.2),want=REGIONS.filter(r=>!REG[r.k]&&r.box.some(b=>v.intersects(L.latLngBounds(b))));if(!want.length)return;
+  realState='loading';drawLabel();
+  await Promise.all(want.map(async r=>{REG[r.k]='loading';try{const res=await fetch('stops-tw-'+r.k+'.json');if(!res.ok)throw 0;BASE=BASE.concat(decodeStops(await res.json()));REG[r.k]='ok'}catch(e){REG[r.k]=null}}));
+  rebuildReal();realState='ok';drawReal()}
 function rebuildReal(){REAL=BASE.concat(...Object.values(CELLS));indexReal()}
 let BUNDLED=false;
 async function loadBundled(){try{const res=await fetch((city.stopsFile||'stops-'+S.city+'.json'));if(!res.ok)return false;const j=await res.json(),names=j.names.split('\n'),c=j.code,out=[];
-  for(let i=0;i+9<=c.length;i+=9){const la=parseInt(c.slice(i,i+3),36),ln=parseInt(c.slice(i+3,i+6),36),k=parseInt(c.slice(i+6,i+9),36);out.push([+(j.origin[0]+la/j.scale).toFixed(5),+(j.origin[1]+ln/j.scale).toFixed(5),names[k]||'未命名站牌'])}
-  BASE=out;BUNDLED=true;rebuildReal();realState='ok';drawReal();return true}catch(e){return false}}
-async function loadReal(){await loadBundled();loadCached()}
+  BASE=BASE.concat(decodeStops(j));BUNDLED=true;rebuildReal();realState='ok';drawReal();return true}catch(e){return false}}
+async function loadReal(){await loadBundled();await loadRegions();loadCached();fetchCells()}
 function loadCached(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('busgame.rs2.'+S.city+'.'))continue;const c=JSON.parse(localStorage.getItem(k));if(Date.now()-c.t<30*864e5)CELLS[k.split('.').pop()]=c.s}}catch(e){}rebuildReal();realState='ok';drawReal()}
 async function fetchCells(){
   if(fetching||map.getZoom()<15)return;const b=map.getBounds(),need=[];
-  for(let a=Math.floor(b.getSouth()/CELL);a<=Math.floor(b.getNorth()/CELL);a++)for(let c=Math.floor(b.getWest()/CELL);c<=Math.floor(b.getEast()/CELL);c++)if(!CELLS[ck(a,c)]&&!(inBundle(a*CELL,c*CELL)&&inBundle((a+1)*CELL,(c+1)*CELL)))need.push([a,c]);
+  for(let a=Math.floor(b.getSouth()/CELL);a<=Math.floor(b.getNorth()/CELL);a++)for(let c=Math.floor(b.getWest()/CELL);c<=Math.floor(b.getEast()/CELL);c++)if(!CELLS[ck(a,c)]&&!inBundle((a+.5)*CELL,(c+.5)*CELL))need.push([a,c]);
   if(!need.length)return;const c=map.getCenter(),cc=[c.lat/CELL,c.lng/CELL];need.sort((x,y)=>Math.hypot(x[0]+.5-cc[0],x[1]+.5-cc[1])-Math.hypot(y[0]+.5-cc[0],y[1]+.5-cc[1]));need.splice(1);fetching=true;realState='loading';drawLabel();
   const s0=Math.min(...need.map(n=>n[0]))*CELL,w0=Math.min(...need.map(n=>n[1]))*CELL,n0=(Math.max(...need.map(n=>n[0]))+1)*CELL,e0=(Math.max(...need.map(n=>n[1]))+1)*CELL;
   const q=`[out:csv(::lat,::lon,name;false;"|")][timeout:25];node["highway"="bus_stop"](${s0.toFixed(4)},${w0.toFixed(4)},${n0.toFixed(4)},${e0.toFixed(4)});out;`;
