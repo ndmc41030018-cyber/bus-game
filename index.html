@@ -419,6 +419,12 @@ function geom(r,d=0){
   const legs=[];for(let i=1;i<pts.length;i++)legs.push(hav(pts[i-1],pts[i])*1.3);
   return {pts,legs,road:false};
 }
+/* 找出路線上的迴轉點（行進方向反轉超過 150 度），對應回最近的中途站：代表那站不在主線道上 */
+function uTurns(path,pts){const out=[];const br=(a,b)=>Math.atan2((b[1]-a[1])*Math.cos(a[0]*Math.PI/180),b[0]-a[0])*180/Math.PI;
+  for(let i=1;i<path.length-1;i++){if(hav(path[i-1],path[i])<3||hav(path[i],path[i+1])<3)continue;let x=Math.abs(br(path[i-1],path[i])-br(path[i],path[i+1]))%360;if(x>180)x=360-x;if(x<150)continue;
+    let bi=-1,bd=1e9;pts.forEach((s,k)=>{if(k===0||k===pts.length-1)return;const dd=hav([s.lat,s.lng],path[i]);if(dd<bd){bd=dd;bi=k}});
+    if(bi>0&&bd<250&&!out.includes(pts[bi].id))out.push(pts[bi].id)}
+  return out}
 const pending={};
 async function route(r){
   const ls=lines(r),key=ls.map(x=>x.join(',')).join('|');pending[r.id]=key;r.geo=r.geo||{};
@@ -432,7 +438,10 @@ async function route(r){
       let j=await fetch(base+'&continue_straight=true&bearings='+bs,{signal:ctl.signal}).then(x=>x.json());
       if(!j.routes)j=await fetch(base,{signal:ctl.signal}).then(x=>x.json());
       if(pending[r.id]!==key)return;if(!j.routes)continue;
-      r.geo[d]={key:k,path:j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]),legs:j.routes[0].legs.map(l=>l.distance)};
+      const path=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
+      r.geo[d]={key:k,path,legs:j.routes[0].legs.map(l=>l.distance),warn:uTurns(path,pts)};
+      const nw=r.geo[d].warn.filter(id=>!(r.warned||[]).includes(id));
+      if(nw.length){r.warned=(r.warned||[]).concat(nw);toast('⚠ '+(d?'回程':'去程')+'「'+nw.map(id=>stopById(id).name).join('、')+'」不在主線道上，公車得彎進去迴轉。建議改點附近同名站牌或刪掉這站')}
     }catch(e){}}
   replan();drawRoutes();render();save();
 }
@@ -853,7 +862,7 @@ function pRoutes(){
   const cards=S.routes.map(r=>{if(r.mission)return `<div class="card ${selR===r.id?'sel':''}"><div class="row" style="justify-content:space-between"><div class="row"><span class="chip" style="background:${MCOL}">${esc(r.name)}</span><span class="tag">市府任務</span><span class="mut">${esc(r.mission.from[0])} → ${esc(r.mission.to[0])}・${r.buses.length} 輛</span></div><button class="btn" data-t="mission">任務詳情</button></div></div>`;const {pl,td}=rStats(r),sel=selR===r.id,e=est(r),ls=lines(r),loop=r.kind==='loop';
     const nb=r.back?r.back.length:r.stops.length;
     return `<div class="card ${sel?'sel':''}"><div class="row" style="justify-content:space-between"><div class="row"><span class="chip" style="background:${r.color}">${esc(r.name)}</span>${r.draft?'<span class="tag">規劃中</span>':''}
-      <span class="mut">${loop?'循環線':'來回線'}・${loop?r.stops.length+' 站':'去 '+r.stops.length+' 站／回 '+nb+' 站'}・去程 ${pl.tm.len.toFixed(1)} 公里${pl.tm.road?'':'（直線估算）'}</span></div>
+      <span class="mut">${loop?'循環線':'來回線'}・${loop?r.stops.length+' 站':'去 '+r.stops.length+' 站／回 '+nb+' 站'}・去程 ${pl.tm.len.toFixed(1)} 公里${pl.tm.road?'':'（直線估算）'}</span>${(()=>{const w=[...new Set([0,1].flatMap(d=>(r.geo&&r.geo[d]&&r.geo[d].warn)||[]))];return w.length?`<div class="mut" style="color:#ffb347">⚠ 會迴轉的站：${w.map(id=>esc(stopById(id).name)).join('、')}</div>`:''})()}</div>
       <button class="btn" data-sel="${r.id}">${sel?'收起':r.draft?'繼續規劃':'管理'}</button></div>
       <div class="row rtools"><button class="btn ${S.edit===r.id?'pri':''}" data-edit="${r.id}">${S.edit===r.id?'✓ 完成加站':'✎ 修改站點'}</button><button class="btn" data-renq="${r.id}">改名</button>${r.draft?'':`<button class="btn" data-go="${r.id}">排班</button>`}<button class="btn warn" data-del="${r.id}">${r.draft?'放棄規劃':'刪除路線'}</button></div>
       ${r.draft?`<div class="seg" role="group" aria-label="路線型態" style="margin:8px 0"><button class="${loop?'':'on'}" data-kind="${r.id}:two">來回線（去程＋回程）</button><button class="${loop?'on':''}" data-kind="${r.id}:loop">循環線（繞一圈回起點）</button></div>`+estBox(r):`<div class="kv"><div><small>今日載客</small><b>${td.board.toLocaleString()}</b></div><div><small>今日票收</small><b>${money(td.rev)}</b></div><div><small>調度車輛</small><b>${r.buses.length} 輛</b></div><div><small>缺班</small><b class="${pl.miss?'bad':''}">${pl.miss}</b></div></div>`}
