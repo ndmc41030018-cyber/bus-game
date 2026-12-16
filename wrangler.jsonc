@@ -2,6 +2,8 @@
   // Cloudflare Workers 靜態網站設定：整個資料夾就是遊戲本體
   "name": "bus-game",
   "compatibility_date": "2026-12-11",
+  // 分支／PR 預覽用（Cloudflare Previews 需要這個區塊，空的就好）
+  "previews": {},
   "assets": {
     "directory": "."
   }
