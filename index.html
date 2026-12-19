@@ -247,6 +247,7 @@ td.n,th.n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-n
 .lbuses{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .lbus{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 6px;border-radius:6px;background:var(--panel,#fff);border:1px solid var(--line);box-shadow:0 1px 3px #0002}
 .lbus svg{width:20px;height:14px}.lbus small{opacity:.75}.lbus.mid{border-color:#f0b400}.lbus.full{border-color:#e0533d;color:#e0533d}
+.deps.fam button{border-left:4px solid var(--c);display:inline-flex;flex-direction:column;align-items:center;line-height:1.1}.deps.fam button small{font-size:10px;opacity:.75}.deps.fam button.cur{font-weight:700}
 .jump select{font:inherit;font-size:13px;padding:5px 8px;border-radius:0;border:1px solid #000;background:#16150f;color:#ece6d8;box-shadow:none;cursor:pointer}
 .bus.t-big{--bt:#2f6fc4}.bus.t-mini{--bt:#8a62c4}.bus.t-hyb{--bt:#2a9c9a}.bus.t-art{--bt:#c94a36}.bus.t-mid{--bt:#2e8a47}.bus.t-ev{--bt:#c98d00}
 .bus.dis{opacity:.38;cursor:not-allowed;filter:grayscale(1);transform:none;box-shadow:none}
@@ -404,8 +405,8 @@ function z(){return {rev:0,fuel:0,board:0,lost:0,km:0}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* 版本：每次更新改 BUILD。進行中的存檔會自動套用新規則；開局才決定的內容（例如 1 路的站序）則詢問要不要換成新版 */
-const BUILD='2026-12-19d';
-const CHANGES=['市府專車會顯示載客：早上只跑去程載員工、傍晚只跑回程，另一趟空車','共站的路線：候車的人先來先上，只要來的車會到他要去的站就上車，不一定等原本那條路線','新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
+const BUILD='2026-12-19e';
+const CHANGES=['排班頁新增「合併排班表」：主線和區間車（同名的直達車、副線也算）放在一起看，還會提醒幾乎同時發車的班次','市府專車會顯示載客：早上只跑去程載員工、傍晚只跑回程，另一趟空車','共站的路線：候車的人先來先上，只要來的車會到他要去的站就上車，不一定等原本那條路線','新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
 function r1Outdated(){const r=S.routes.find(x=>x.id===1&&!x.mission);if(!r)return false;const nm=id=>{const st=stopById(id);return st?st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4):''};
   const want=o=>o.map(id=>{const st=R1.stops.find(x=>x.id===id);return st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4)}).join('|');
   return r.stops.map(nm).join('|')!==want(R1.out)||(r.back||[]).map(nm).join('|')!==want(R1.back)}
@@ -1118,6 +1119,18 @@ function pRoutes(){
   return `<h2>我的路線</h2>${routeBar(selR)}<p class="mut" style="margin:2px 0 8px">點上面的路線、地圖上的路線線條，或卡片的「管理」都能切換。</p><p class="mut">先免費規劃路線、看預估流量，覺得划算再付費開通（開路 ${money(ROUTE_COST)}＋新設站每站 ${money(STOP_COST)}，設在現有公車站免費）。</p>${cards}
    <button class="btn pri" id="newR">＋ 規劃新路線</button>`;
 }
+/* 同一路廊的路線（主線、區間車、直達車…）：用 parent 關係或同樣的路線名稱字根判斷 */
+const rootName=n=>String(n).replace(/(路|區間|區|直達|快線|快|副)+$/,'');
+function family(r){if(!r||r.mission)return [r].filter(Boolean);const base=r.parent?S.routes.find(x=>x.id===r.parent)||r:r,rt=rootName(base.name);
+  return S.routes.filter(x=>!x.mission&&!x.draft&&(x===base||x.parent===base.id||(rt&&rootName(x.name)===rt))).sort((a,b)=>(a===base?-1:b===base?1:a.id-b.id))}
+function famBox(r){const fam=family(r);if(fam.length<2)return '';const all=[];fam.forEach(x=>plans[x.id].trips.forEach(t=>all.push({x,t})));all.sort((a,b)=>a.t.t-b.t.t);
+  const tag=x=>x.name;const per=PER.map(p=>{const cs=fam.map(x=>plans[x.id].trips.filter(t=>t.t>=p[0]&&t.t<p[1]).length),tot=cs.reduce((a,b)=>a+b,0);return {p,cs,tot}});
+  return `<details class="card" open style="margin:8px 0"><summary><b>合併排班表</b>：${fam.map(x=>esc(x.name)).join('＋')}（共用路段一起看）</summary>
+   <table style="margin-top:6px"><thead><tr><th>時段</th>${fam.map(x=>`<th class="n">${esc(x.name)}</th>`).join('')}<th class="n">合計</th><th class="n">共用路段班距</th></tr></thead><tbody>
+   ${per.map(({p,cs,tot})=>`<tr><td>${p[2]}</td>${cs.map(c=>`<td class="n">${c}</td>`).join('')}<td class="n"><b>${tot}</b></td><td class="n">${tot?Math.round((p[1]-p[0])/tot)+' 分':'—'}</td></tr>`).join('')}</tbody></table>
+   <p class="mut" style="margin:8px 0 4px">全部發車時刻（依時間排，點一下跳到那條路線${fam.some(x=>x.mode==='fixed')?'；固定班次的可以直接改時間':''}）</p>
+   <div class="deps fam">${all.map(({x,t})=>`<button class="${t.b==null?'miss':t.t<S.time?'done':''}${x.id===r.id?' cur':''}" style="--c:${x.color}" data-msel="${x.id}:${t.t}" title="${esc(x.name)}${t.b==null?'・缺班：'+esc(t.why):''}">${hm(t.t)}<small>${esc(tag(x))}</small></button>`).join('')}</div>
+   ${(()=>{const gaps=[];for(let i=1;i<all.length;i++){const g=all[i].t.t-all[i-1].t.t;if(g>=0&&g<=2&&all[i].x!==all[i-1].x)gaps.push(hm(all[i-1].t.t)+'/'+hm(all[i].t.t))}return gaps.length?`<p class="mut" style="margin:6px 0 0">⚠ 這些時刻不同路線幾乎同時發車，容易串車：${gaps.slice(0,8).join('、')}${gaps.length>8?'…':''}</p>`:''})()}</details>`}
 function pSched(){
   const live=S.routes.filter(r=>!r.draft);
   if(!live.length)return '<h2>排班</h2><p>先開通一條路線吧。</p>';
@@ -1129,6 +1142,7 @@ function pSched(){
     <details class="card" style="margin:6px 0"><summary><b>行車參數</b>（影響所有路線）</summary>
      <div class="row" style="margin-top:6px"><span>停站上下車每人</span><div class="step"><button class="btn" data-dws="-1" aria-label="減少秒數">−</button><input type="number" min="3" max="30" value="${dwellSec()}" id="dwin" aria-label="每人上下車秒數"><button class="btn" data-dws="1" aria-label="增加秒數">＋</button></div><span>秒</span></div>
      <p class="mut" style="margin:6px 0 0">・停靠站：有人上下車才停，每人 ${dwellSec()} 秒（前門上車、後門下車同時進行，以人多的一邊計）；沒人就過站不停。<br>・紅綠燈：約每 ${LIGHT_GAP*1000} 公尺一個路口，一半機率遇紅燈，等 ${LIGHT_MIN}–${LIGHT_MAX} 秒隨機。<br>・尖峰（07–09、17–19）：每班行車時間隨機多 10–30%，排班時以 +20% 估。<br>・巡航速度 ${CRUISE} km/h，每一站到下一站都重新隨機抽車速 ×0.8–1.2。<br>・快車會追上前車（串車）：路上不能超車，只能跟在後面；到站時如果後車不用停靠（沒人上下車），就可以超越前車，要停靠的話得排在前車後面等它開走。<br>・車子誤點時，同一台車的下一班會等它回來才發車。</p></details>
+   ${famBox(r)}
    <h3>排點方式</h3><div class="seg" role="group" aria-label="排點方式"><button class="${fx?'':'on'}" data-mode="hw">班距排法</button><button class="${fx?'on':''}" data-mode="fixed">固定班次</button></div>
    ${fx?`<p class="mut">自己輸入每一班的發車時刻（05:00–23:50），可一次貼上多個，用空白或逗號分開，例如 06:00 06:20 0645。</p>
      <div class="row"><input id="tin" inputmode="numeric" placeholder="06:00 06:20 06:45" style="flex:1;min-width:10em" aria-label="發車時刻"><button class="btn pri" id="tadd">加入</button></div>
@@ -1361,6 +1375,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.lr){liveR=+d.lr;liveD=0;render();return}
   if(d.ld){liveD=+d.ld;render();return}
   if(d.lfav){liveFav=liveFav===+d.lfav?null:+d.lfav;if(liveFav){stopSel=liveFav;updateStops()}render();return}
+  if(d.msel){const [rid,t]=d.msel.split(':').map(Number);selR=rid;const rr=S.routes.find(x=>x.id===rid);window.tSel=rr&&rr.mode==='fixed'?t:null;render();return}
   if(d.tsel!==undefined){window.tSel=d.tsel===''||+d.tsel===window.tSel?null:+d.tsel;render();return}
   if(d.tset||d.tnud){const r=S.routes.find(x=>x.id===selR),[o,dv]=d.tset?[+d.tset,null]:d.tnud.split(':').map(Number),nt=d.tset?parseT($('tedit').value):o+dv;
     if(nt==null||nt<300||nt>=1430)return toast('時間格式不對，請輸入像 07:25 這樣的時刻（05:00–23:50）');if(nt!==o&&r.times.includes(nt))return toast(hm(nt)+' 已經有一班了');
