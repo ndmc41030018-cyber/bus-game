@@ -230,6 +230,23 @@ td.n,th.n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-n
 .bus b{font:600 13.5px var(--num)}
 .bus small{color:var(--mut)}
 .far .hs-label{display:none}
+.lhead{border-left:5px solid var(--c);padding:8px 10px;margin:8px 0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:6px}
+.lhead .mut{flex-basis:100%;font-size:12px}
+.lstops{list-style:none;margin:0;padding:0 0 0 18px;position:relative}
+.lstops:before{content:'';position:absolute;left:7px;top:10px;bottom:10px;width:4px;border-radius:2px;background:var(--c)}
+.lstops li{position:relative;padding:6px 0 6px 8px}
+.lstops li:not(.lmid):before{content:'';position:absolute;left:-16px;top:13px;width:10px;height:10px;border-radius:50%;background:#fff;border:3px solid var(--c)}
+.lstops li.has:before{background:var(--c)}
+.lstops li.lmid{padding:0 0 0 8px}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lname{all:unset;cursor:pointer;font-weight:600}
+.lname:hover{text-decoration:underline}
+.eta{font-variant-numeric:tabular-nums;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;font-size:13px}
+.eta.now{background:#1f9d55;color:#fff;border-color:#1f9d55}.eta.soon{background:#f08c1a;color:#fff;border-color:#f08c1a}.eta.off,.eta.far{opacity:.7;font-weight:500}.eta.end{opacity:.6;font-weight:500}
+.lw{font-size:12px;margin-top:2px}
+.lbuses{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.lbus{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 6px;border-radius:6px;background:var(--panel,#fff);border:1px solid var(--line);box-shadow:0 1px 3px #0002}
+.lbus svg{width:20px;height:14px}.lbus small{opacity:.75}.lbus.mid{border-color:#f0b400}.lbus.full{border-color:#e0533d;color:#e0533d}
 .jump select{font:inherit;font-size:13px;padding:5px 8px;border-radius:0;border:1px solid #000;background:#16150f;color:#ece6d8;box-shadow:none;cursor:pointer}
 .bus.t-big{--bt:#2f6fc4}.bus.t-mini{--bt:#8a62c4}.bus.t-hyb{--bt:#2a9c9a}.bus.t-art{--bt:#c94a36}.bus.t-mid{--bt:#2e8a47}.bus.t-ev{--bt:#c98d00}
 .bus.dis{opacity:.38;cursor:not-allowed;filter:grayscale(1);transform:none;box-shadow:none}
@@ -387,8 +404,8 @@ function z(){return {rev:0,fuel:0,board:0,lost:0,km:0}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* 版本：每次更新改 BUILD。進行中的存檔會自動套用新規則；開局才決定的內容（例如 1 路的站序）則詢問要不要換成新版 */
-const BUILD='2026-12-19a';
-const CHANGES=['車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
+const BUILD='2026-12-19b';
+const CHANGES=['新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
 function r1Outdated(){const r=S.routes.find(x=>x.id===1&&!x.mission);if(!r)return false;const nm=id=>{const st=stopById(id);return st?st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4):''};
   const want=o=>o.map(id=>{const st=R1.stops.find(x=>x.id===id);return st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4)}).join('|');
   return r.stops.map(nm).join('|')!==want(R1.out)||(r.back||[]).map(nm).join('|')!==want(R1.back)}
@@ -1002,13 +1019,51 @@ function fareBox(r){const F=fareOf(r),fr=fareRange(r),e=est(r),st=(k,lab,v,unit=
 const TABS=[['routes','路線','<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>'],
   ['sched','排班','<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
   ['fleet','車隊','<rect x="4" y="3.5" width="16" height="14" rx="3"/><path d="M4 11h16M8 17.5V20M16 17.5V20"/>'],
+  ['live','動態','<path d="M5 4h14v12H5z"/><path d="M5 9h14M8 20l1.5-4M16 20l-1.5-4"/><circle cx="8.5" cy="12.5" r=".8"/><circle cx="15.5" cy="12.5" r=".8"/>'],
   ['mission','任務','<path d="M6 3.5h9l3 3V20.5H6z"/><path d="M9 11h6M9 15h6M9 7.5h3"/>'],
   ['report','報表','<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>'],
   ['help','說明','<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/>']];
 function setTab(t){tab=t;render()}
+/* ===== 等車看板：像到站查詢 App 一樣，選路線看每站還要幾分鐘、車子開到哪 ===== */
+let liveR=null,liveD=0,liveFav=null;
+function etaList(r,d){const pl=plans[r.id],tm=pl.tm,x=tm.dirs[d];if(!x)return [];const now=S.time,n=x.n,out=[...Array(n)].map(()=>({eta:null,bus:null}));
+  // 行駛中的車
+  for(const t of T.trips){if(t.r!==r.id||t.done)continue;const st=t.st==='hold'?null:trState(r,t);
+    for(let i=0;i<n;i++){if(!(t.d<d||(t.d===d&&nextIdx(t)<=i)))continue;if(t.st==='hold')continue;
+      let e=t.dep+planAt(tm,d,i,t.dep)+(t.late||0)-now;if(t.d===d&&t.i===i&&(t.st==='run'&&t.leg&&now<t.leg.t0))e=0;
+      e=Math.max(0,e);if(out[i].eta==null||e<out[i].eta){out[i].eta=e;out[i].bus=t}}}
+  // 還沒發車的班次
+  for(const tr of pl.trips){if(tr.b==null||tr.t<=now)continue;if(T.trips.some(t=>t.r===r.id&&t.dep===tr.t))continue;
+    for(let i=0;i<n;i++){const e=tr.t+planAt(tm,d,i,tr.t)-now;if(out[i].eta==null||e<out[i].eta){out[i].eta=e;out[i].bus=null;out[i].sched=tr.t}}}
+  return out}
+function etaTag(o,last){if(last)return `<span class="eta end">終點站</span>`;if(o.eta==null)return `<span class="eta off">末班駛離</span>`;
+  const e=o.eta;if(e<1)return `<span class="eta now">進站中</span>`;if(e<3)return `<span class="eta soon">將到站</span>`;
+  if(e>45)return `<span class="eta far">${hm(Math.round(S.time+e)%1440)}</span>`;return `<span class="eta">${Math.round(e)} 分</span>`}
+function pLive(){
+  const live=S.routes.filter(r=>!r.draft&&r.stops.length>1);
+  if(!live.length)return '<h2>等車看板</h2><p>先開通一條路線吧。</p>';
+  if(!live.some(r=>r.id===liveR))liveR=(live.find(r=>r.id===selR)||live[0]).id;
+  const r=S.routes.find(x=>x.id===liveR),ls=lines(r),dn=r.kind==='loop'?1:2;if(liveD>=dn)liveD=0;
+  const ids=ls[liveD]||[],x=plans[r.id].tm.dirs[liveD],L=etaList(r,liveD),nm=id=>stopById(id)?.name||'';
+  // 每台在這個方向上的車畫在兩站之間或站上
+  const at={},mid={};for(const t of T.trips){if(t.r!==r.id||t.done||t.st==='hold'||t.d!==liveD)continue;const st=trState(r,t);
+    if(st.path){(mid[x.n-1]=mid[x.n-1]||[]).push([t,st]);continue}
+    let k=0;while(k<x.n-1&&x.cum[k+1]<=st.m+1)k++;const onStop=Math.abs(st.m-x.cum[k])<20;(onStop?at:mid)[k]=((onStop?at:mid)[k]||[]).concat([[t,st]])}
+  const chip=([t,st])=>`<span class="lbus ${loadCls(t)}" title="${esc(st.what)}"><svg viewBox="0 0 20 14" aria-hidden="true"><rect x="1" y="1" width="18" height="9" rx="2.5" fill="${r.color}"/><circle cx="5" cy="11.5" r="1.8" fill="currentColor"/><circle cx="15" cy="11.5" r="1.8" fill="currentColor"/></svg>${esc(t.b)}<small>${t.load}/${t.cap}${t.late>1?'・誤點 '+t.late+' 分':''}</small></span>`;
+  const head=r.kind==='loop'?`循環線・往 ${esc(nm(ids.at(-1)))}`:`往 ${esc(nm(ids.at(-1)))}`;
+  const nextDep=plans[r.id].trips.find(t=>t.t>S.time&&t.b!=null);
+  return `<h2>等車看板</h2><p class="mut">像查公車到站的 App：選路線和方向，看每一站還要等幾分鐘、車子開到哪裡、車上多擠。</p>
+   <div class="rbar sticky" role="group" aria-label="選擇路線">${live.map(y=>`<button class="${y.id===r.id?'on':''}" data-lr="${y.id}" style="--c:${y.color}"><i></i>${esc(y.name)}</button>`).join('')}</div>
+   ${dn>1?`<div class="seg" role="group" aria-label="方向" style="margin:8px 0">${[0,1].map(d=>`<button class="${d===liveD?'on':''}" data-ld="${d}">往 ${esc(nm(ls[d].at(-1)))}</button>`).join('')}</div>`:''}
+   <div class="lhead" style="--c:${r.color}"><b>${esc(r.name)}</b> ${head}<span class="mut">${nextDep?'下一班 '+hm(nextDep.t)+' 發車':'今天已無班次'}・${fareDesc(r)}</span></div>
+   <ol class="lstops" style="--c:${r.color}">${ids.map((id,i)=>{const wq=T.q[r.id]?.[liveD]?.[i]?.length||0,fav=liveFav===id;
+     return `<li class="${at[i]?'has':''}"><div class="lrow"><button class="lname" data-lfav="${id}" title="點一下設為常用站">${fav?'★ ':''}${esc(nm(id))}</button>${etaTag(L[i],i===ids.length-1)}</div>
+       ${wq&&i<ids.length-1?`<div class="mut lw">站上 ${wq} 人候車</div>`:''}
+       ${at[i]?`<div class="lbuses">${at[i].map(chip).join('')}</div>`:''}</li>${mid[i]?`<li class="lmid"><div class="lbuses">${mid[i].map(chip).join('')}</div></li>`:''}`}).join('')}</ol>
+   <p class="mut">綠色「進站中」＝車在站上或一分鐘內到；橘色「將到站」＝三分鐘內。時間依目前誤點即時推算。點站名可以設成常用站，在地圖上也會標出來。</p>`}
 function render(){
   $('tabs').innerHTML=TABS.map(([k,n,ic])=>`<button class="${k===tab?'on':''}" data-t="${k}" ${k===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg>${n}${k==='mission'&&S.missions?.offers.length?`<span class="badge">${S.missions.offers.length}</span>`:''}</button>`).join('');
-  const sc=$('panel').scrollTop;$('panel').innerHTML=({routes:pRoutes,sched:pSched,fleet:pFleet,mission:pMission,report:pReport,help:pHelp})[tab]();
+  const sc=$('panel').scrollTop;$('panel').innerHTML=({routes:pRoutes,sched:pSched,live:pLive,fleet:pFleet,mission:pMission,report:pReport,help:pHelp})[tab]();
   $('panel').scrollTop=sc;if(tab==='sched')drawGantt();
   hud();drawRoutes();
 }
@@ -1291,6 +1346,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.mode){const r=S.routes.find(x=>x.id===selR);if(d.mode==='fixed'&&r.mode!=='fixed'){if(!r.times.length||JSON.stringify(r.times)===r._hwCopy){r.times=hwDeps(r);r._hwCopy=JSON.stringify(r.times);toast(`已把班距排法的 ${r.times.length} 班帶進固定班次，紅色的班次可以點一下改時間或刪除`)}else toast('保留你之前手動調整過的班次；要改用班距排法的結果，按「用班距排法產生」')}r.mode=d.mode;window.tSel=null;replan();render();save();return}
   if(d.dws){S.dwell=Math.max(3,Math.min(30,dwellSec()+ +d.dws));replan();render();save();return}
   if(d.hws){const r=S.routes.find(x=>x.id===selR),[i,dv]=d.hws.split(':').map(Number);r.hw[i]=Math.max(0,Math.min(120,r.hw[i]+dv));replan();render();save();return}
+  if(d.lr){liveR=+d.lr;liveD=0;render();return}
+  if(d.ld){liveD=+d.ld;render();return}
+  if(d.lfav){liveFav=liveFav===+d.lfav?null:+d.lfav;if(liveFav){stopSel=liveFav;updateStops()}render();return}
   if(d.tsel!==undefined){window.tSel=d.tsel===''||+d.tsel===window.tSel?null:+d.tsel;render();return}
   if(d.tset||d.tnud){const r=S.routes.find(x=>x.id===selR),[o,dv]=d.tset?[+d.tset,null]:d.tnud.split(':').map(Number),nt=d.tset?parseT($('tedit').value):o+dv;
     if(nt==null||nt<300||nt>=1430)return toast('時間格式不對，請輸入像 07:25 這樣的時刻（05:00–23:50）');if(nt!==o&&r.times.includes(nt))return toast(hm(nt)+' 已經有一班了');
@@ -1347,7 +1405,7 @@ function start(saved){
     if(!paused&&!$('modal').innerHTML){acc+=dt*[1,5,20,60][speedIdx]/6;
       while(acc>0){const s=Math.min(1,acc);if(S.time+s>=DAYEND){step(DAYEND-S.time);acc=0;endDay();break}step(s);acc-=s}
       drawBuses();ui+=dt;sv+=dt;
-      if(ui>.5){ui=0;hud();rt+=1;if(tab==='sched')drawGantt();if(rt%4===0&&(tab==='report'||tab==='routes'&&!S.edit&&!dragStop&&!document.activeElement?.matches?.('input,textarea')))render()}
+      if(ui>.5){ui=0;hud();rt+=1;if(tab==='sched')drawGantt();if((tab==='live'&&rt%2===0)||rt%4===0&&(tab==='report'||tab==='routes'&&!S.edit&&!dragStop&&!document.activeElement?.matches?.('input,textarea')))render()}
       if(sv>20){sv=0;save()}}
     requestAnimationFrame(loop)};
   requestAnimationFrame(loop);
