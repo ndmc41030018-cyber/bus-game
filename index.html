@@ -96,6 +96,7 @@ header .bad{color:#ff8a76!important}
 @keyframes ping{0%,100%{box-shadow:0 0 0 0 rgb(195 51 42/.9)}50%{box-shadow:0 0 0 14px rgb(195 51 42/0)}}.stp.ping{animation:ping .8s 2}
 .stp.sel{outline:3px solid #c3332a;outline-offset:3px}
 .wlegend{display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px;flex-wrap:wrap}.wlegend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #888;vertical-align:-2px;margin-right:2px}
+.depot.idle{opacity:.55}
 .depot{width:26px;height:26px;border-radius:0;background:var(--rc);color:#fff;font:900 14px/24px var(--serif);text-align:center;border:1px solid #fff;outline:1px solid rgb(0 0 0/.5)}
 .rbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.rbar button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--raise);color:var(--ink);border-radius:0;padding:5px 10px;font:600 13px var(--num);cursor:pointer}.rbar button i{width:10px;height:10px;border-radius:0;background:var(--c)}.rbar button small{font-size:11px;color:var(--mut);font-family:"Noto Sans TC",sans-serif}.rbar button.on{border-color:var(--c);box-shadow:inset 0 -3px 0 var(--c);background:var(--raise)}
 .rbar.sticky{position:sticky;top:-1px;z-index:6;background:var(--panel,var(--raise));padding:8px 0;margin:0 0 6px;border-bottom:1px solid var(--rule)}.card{scroll-margin-top:70px}
@@ -134,6 +135,7 @@ p{margin:0 0 10px}
 .btn.pri{background:var(--brand);color:var(--on-brand);border-color:var(--brand);font-weight:700;letter-spacing:.04em}
 .btn.pri:hover{background:color-mix(in srgb,var(--brand) 85%,#000)}
 .btn.warn{color:var(--coral)}
+p.warn{color:var(--coral);font-weight:700}
 .btn.warn:hover{border-color:var(--coral);background:none}
 .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .btn:focus-visible,nav button:focus-visible,.speed button:focus-visible,select:focus-visible,input:focus-visible,.seg button:focus-visible,.bus:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
@@ -399,14 +401,14 @@ function fresh(){
   const s={v:1,city:'taipei',day:1,time:400,money:START_MONEY,started:Date.now(),stats:{board:0,rev:0,net:0,best:null},rep:1,drivers:14,buses:[],nextBus:101,nextStop:Math.max(...st.map(x=>x.id))+1,nextRoute:2,
     stops:st,routes:[{id:1,name:'1路',color:COL[0],stops:R1.out.slice(),back:R1.back.slice(),hw:[15,15,15,15,20],mode:'hw',times:[],allow:ALLC.slice(),buses:[],kind:'two',geo:{}}],
     today:z(),hist:[],tut:true};
-  S=s;for(let i=0;i<8;i++)newBus('bc211ma');s.routes[0].buses=s.buses.slice(0,7).map(b=>b.id);s.missions={offers:[],active:[],nextId:1,done:0,earned:0};s.seenBuild=BUILD;genOffers(2);return s;
+  S=s;for(let i=0;i<8;i++)newBus('bc211ma');s.routes[0].buses=s.buses.slice(0,7).map(b=>b.id);autoDepot(s.routes[0]);s.missions={offers:[],active:[],nextId:1,done:0,earned:0};s.seenBuild=BUILD;genOffers(2);return s;
 }
 function z(){return {rev:0,fuel:0,board:0,lost:0,km:0}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* 版本：每次更新改 BUILD。進行中的存檔會自動套用新規則；開局才決定的內容（例如 1 路的站序）則詢問要不要換成新版 */
-const BUILD='2026-12-19e';
-const CHANGES=['排班頁新增「合併排班表」：主線和區間車（同名的直達車、副線也算）放在一起看，還會提醒幾乎同時發車的班次','市府專車會顯示載客：早上只跑去程載員工、傍晚只跑回程，另一趟空車','共站的路線：候車的人先來先上，只要來的車會到他要去的站就上車，不一定等原本那條路線','新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
+const BUILD='2026-12-20a';
+const CHANGES=['新增各縣市的「總調度站」：每條路線都要選一座調度站，車從調度站空車開到端點才發車，起站不能當調度站。你現有的路線已經自動分配到最近、可用的調度站，可以在路線卡片改','新路線、區間車開通前要先選總調度站，沒選就不會排班','排班頁新增「合併排班表」：主線和區間車（同名的直達車、副線也算）放在一起看，還會提醒幾乎同時發車的班次','市府專車會顯示載客：早上只跑去程載員工、傍晚只跑回程，另一趟空車','共站的路線：候車的人先來先上，只要來的車會到他要去的站就上車，不一定等原本那條路線','新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
 function r1Outdated(){const r=S.routes.find(x=>x.id===1&&!x.mission);if(!r)return false;const nm=id=>{const st=stopById(id);return st?st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4):''};
   const want=o=>o.map(id=>{const st=R1.stops.find(x=>x.id===id);return st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4)}).join('|');
   return r.stops.map(nm).join('|')!==want(R1.out)||(r.back||[]).map(nm).join('|')!==want(R1.back)}
@@ -444,7 +446,7 @@ function initMap(){
   const farCls=()=>map.getContainer().classList.toggle('far',map.getZoom()<11);map.on('zoomend',farCls);farCls();
   const JUMP=[['台北・新北',25.048,121.538,13],['基隆',25.130,121.741,14],['桃園',24.990,121.305,13],['新竹',24.800,120.985,13],['苗栗',24.570,120.822,14],['台中',24.152,120.670,13],['彰化',24.080,120.540,14],['南投',23.910,120.684,14],['雲林',23.711,120.541,14],['嘉義',23.480,120.445,14],['台南',22.997,120.210,13],['高雄',22.630,120.305,13],['屏東',22.670,120.488,14],['宜蘭',24.754,121.758,14],['花蓮',23.990,121.603,14],['台東',22.756,121.148,14],['澎湖',23.566,119.570,14],['金門',24.433,118.318,14],['馬祖',26.155,119.950,14],['全台灣',23.7,120.9,8]];
   const jc=L.control({position:'topright'});jc.onAdd=()=>{const d=L.DomUtil.create('div','jump');d.innerHTML=`<select aria-label="移動到縣市"><option value="">📍 移動到縣市…</option>${JUMP.map((j,i)=>`<option value="${i}">${j[0]}</option>`).join('')}</select>`;L.DomEvent.disableClickPropagation(d);d.querySelector('select').onchange=e=>{const j=JUMP[+e.target.value];if(j)map.setView([j[1],j[2]],j[3]);e.target.value=''};return d};jc.addTo(map);
-  window.onMapClick=e=>{if(S.pickDepot){const rs=nearReal(e.latlng.lat,e.latlng.lng);setDepot(e.latlng.lat,e.latlng.lng,rs?rs[2]+'場站':null);return}if(!S.edit)return;const rs=nearReal(e.latlng.lat,e.latlng.lng);rs?addReal(rs):addStopAt(e.latlng.lat,e.latlng.lng)};
+  window.onMapClick=e=>{if(S.pickDepot){toast('請點地圖上的「調」字調度站，或在路線卡片的清單裡選');return}if(!S.edit)return;const rs=nearReal(e.latlng.lat,e.latlng.lng);rs?addReal(rs):addStopAt(e.latlng.lat,e.latlng.lng)};
   map.on('popupclose',()=>{pendingSide=null});
   realLayer=L.layerGroup().addTo(map);map.on('moveend',async()=>{drawReal();await loadRegions();fetchCells()});loadReal();
   map.on('mousemove',e=>{const tip=$('tip');if(!S.edit){tip.hidden=true;return}const r=S.routes.find(x=>x.id===S.edit);if(!r)return;
@@ -478,7 +480,10 @@ function drawStops(){
       return `<b>${esc(st.name)}</b>${st.real?'（現有站牌）':''}${st.shelter?'・候車亭':''}<br>候車 ${wt} 人・需求指數 ${w.toFixed(1)}<br>${rs.map(r=>esc(r.name)).join('、')||'尚無路線'}${S.edit?'':'<br><span class="mut">點一下看候車詳情</span>'}`});
     m.on('click',e=>{L.DomEvent.stopPropagation(e);if(S.edit){const r=edR();askSide(st.lat,st.lng,'已設站牌「'+st.name+'」',side=>{if(edR()!==r)return;const m=placeStop(st.id,side);if(m)toast(st.name+m);changed(r)});return}stopSel=st.id;monK=null;monForce=true;drawBuses()});
   }
-  for(const r of S.routes){if(!r.depot)continue;L.marker([r.depot.lat,r.depot.lng],{icon:L.divIcon({className:'',html:`<div class="depot" style="--rc:${r.color}">場</div>`,iconSize:[26,26],iconAnchor:[13,13]}),keyboard:false}).bindTooltip(`<b>${esc(r.depot.name)}</b><br>${esc(r.name)} 總站`).addTo(stopLayer)}
+  for(const d of DEPOTS){const us=S.routes.filter(r=>depotOf(r)===d),c=us.length?us[0].color:'#7a7468';
+    L.marker([d.lat,d.lng],{icon:L.divIcon({className:'',html:`<div class="depot${us.length?'':' idle'}" style="--rc:${c}">調</div>`,iconSize:[26,26],iconAnchor:[13,13]}),keyboard:false})
+     .bindTooltip(()=>{const r=S.pickDepot&&S.routes.find(x=>x.id===S.pickDepot),w=r&&depotWhy(r,d);return `<b>${esc(d.name)}</b>（${esc(d.city)}）<br>${us.length?us.map(r=>esc(r.name)).join('、')+' 從這裡出車':'目前沒有路線使用'}${r?'<br>'+(w?'⚠ '+esc(w)+'，不能選':'點一下設為 '+esc(r.name)+' 的總調度站'):''}`})
+     .on('click',e=>{L.DomEvent.stopPropagation(e);if(S.pickDepot)setDepot(d.id)}).addTo(stopLayer)}
   updateStops();
 }
 function updateStops(){for(const id in stopMk){const el=stopMk[id].getElement()?.firstElementChild;if(!el)continue;
@@ -597,8 +602,28 @@ let DPLAN=[];
 const busById=id=>S.buses.find(b=>b.id===id);
 const canRun=(b,r)=>(r.allow||[]).includes(b.type);
 /* ===== 總站與空車行駛 ===== */
-/* 總站（場站）：沒設定時就用起站 */
-function depotOf(r){if(r.depot)return r.depot;const s=stopById(r.stops[0]);return s?{lat:s.lat,lng:s.lng,name:s.name,start:true}:null}
+/* 總調度站：每個縣市有幾座固定的調度站，每條路線都要選一座。車從調度站空車開到路線端點才發車，
+   調度站離路線起站或終點太近（DEP_MIN 公尺內）就不能選，也就是起站不能直接當調度站 */
+const DEP_MIN=400;
+const DEPOTS=[
+  ['tp1','內湖調度站','台北市',25.0835,121.5905],['tp2','南港調度站','台北市',25.0565,121.6085],['tp3','北投調度站','台北市',25.1290,121.4985],['tp4','木柵調度站','台北市',24.9885,121.5705],['tp5','社子調度站','台北市',25.0865,121.5105],['tp6','萬華調度站','台北市',25.0285,121.4955],['tp7','信義調度站','台北市',25.0275,121.5800],
+  ['nt1','板橋調度站','新北市',25.0045,121.4495],['nt2','新莊調度站','新北市',25.0435,121.4310],['nt3','三重調度站','新北市',25.0700,121.4905],['nt4','中和調度站','新北市',24.9965,121.4895],['nt5','新店調度站','新北市',24.9705,121.5295],['nt6','汐止調度站','新北市',25.0640,121.6400],['nt7','淡水調度站','新北市',25.1745,121.4500],['nt8','土城調度站','新北市',24.9800,121.4300],
+  ['kl1','七堵調度站','基隆市',25.0930,121.7130],['kl2','安樂調度站','基隆市',25.1300,121.7200],
+  ['ty1','桃園調度站','桃園市',25.0000,121.3000],['ty2','中壢調度站','桃園市',24.9650,121.2150],['ty3','八德調度站','桃園市',24.9450,121.2900],['ty4','龜山調度站','桃園市',25.0300,121.3400],
+  ['hc1','新竹調度站','新竹市',24.8000,120.9500],['hc2','竹北調度站','新竹縣',24.8300,121.0100],['ml1','苗栗調度站','苗栗縣',24.5600,120.8150],
+  ['tc1','北屯調度站','台中市',24.1800,120.7000],['tc2','西屯調度站','台中市',24.1700,120.6200],['tc3','南屯調度站','台中市',24.1350,120.6400],['tc4','大里調度站','台中市',24.1000,120.6800],['tc5','豐原調度站','台中市',24.2500,120.7200],
+  ['ch1','彰化調度站','彰化縣',24.0800,120.5450],['nto','南投調度站','南投縣',23.9100,120.6850],['yl1','斗六調度站','雲林縣',23.7100,120.5400],['cy1','嘉義調度站','嘉義市',23.4800,120.4500],
+  ['tn1','台南調度站','台南市',23.0000,120.2150],['tn2','永康調度站','台南市',23.0300,120.2500],['tn3','新營調度站','台南市',23.3100,120.3150],
+  ['ks1','左營調度站','高雄市',22.6850,120.3000],['ks2','三民調度站','高雄市',22.6450,120.3200],['ks3','前鎮調度站','高雄市',22.5950,120.3200],['ks4','鳳山調度站','高雄市',22.6250,120.3550],['ks5','楠梓調度站','高雄市',22.7300,120.3000],
+  ['pt1','屏東調度站','屏東縣',22.6700,120.4900],['il1','宜蘭調度站','宜蘭縣',24.7550,121.7500],['il2','羅東調度站','宜蘭縣',24.6800,121.7700],['hl1','花蓮調度站','花蓮縣',23.9800,121.6000],['tt1','台東調度站','台東縣',22.7600,121.1400]
+].map(([id,name,city,lat,lng])=>({id,name,city,lat,lng}));
+const DEP=Object.fromEntries(DEPOTS.map(d=>[d.id,d]));
+const depM=(a,b)=>a&&b?hav([a.lat,a.lng],[b.lat,b.lng]):1e9;
+function depotWhy(r,d){const st=ptStart(r),en=ptEnd(r);if(depM(d,st)<DEP_MIN)return '離起站「'+st.name+'」太近';if(depM(d,en)<DEP_MIN)return '離終點「'+en.name+'」太近';return ''}
+function depotOf(r){const d=r.depotId&&DEP[r.depotId];return d&&!depotWhy(r,d)?d:null}
+/* 依離起站的距離排序，附上能不能選 */
+function depotsFor(r){const st=ptStart(r);if(!st)return [];return DEPOTS.map(d=>({d,km:dhKm(d,st),why:depotWhy(r,d)})).sort((a,b)=>a.km-b.km)}
+function autoDepot(r){const c=depotsFor(r).find(x=>!x.why);if(c)r.depotId=c.d.id;return c&&c.d}
 const ptStart=r=>{const s=stopById((lines(r)[0]||[])[0]);return s&&{lat:s.lat,lng:s.lng,name:s.name}};
 const ptEnd=r=>{if(turnOf(r,1))return ptStart(r);const ls=lines(r),s=stopById(ls.at(-1)?.at(-1));return s&&{lat:s.lat,lng:s.lng,name:s.name}};
 const dhKm=(a,b)=>a&&b?hav([a.lat,a.lng],[b.lat,b.lng])*1.3/1000:0;
@@ -615,9 +640,10 @@ function replan(){
   }
   all.sort((a,b)=>a.t-b.t||a.r-b.r);
   const bf={},bl={},home={},lastT={},lastD={},dr=Array.from({length:S.drivers},(_,i)=>({i,busy:0,segs:[],min:0,trips:0,buses:new Set()}));
-  const R={};for(const r of S.routes)R[r.id]={r,st:ptStart(r),en:ptEnd(r),dp:depotOf(r)};
+  const R={};for(const r of S.routes){if(r.mission&&!depotOf(r)&&r.stops.length>1)autoDepot(r);R[r.id]={r,st:ptStart(r),en:ptEnd(r),dp:depotOf(r)}}
   for(const tr of all){
     const x=R[tr.r],r=x.r;
+    if(!x.dp){tr.why=r.depotId?'總調度站離端點太近，請重選':'尚未選定總調度站';continue}
     // 每台車：第一班從總站出車，之後從上一班的終點空車開過來
     const pre=id=>bl[id]?dhMin(bl[id],x.st):dhMin(x.dp,x.st);
     const cands=r.buses.filter(id=>bf[id]==null||bf[id]+pre(id)<=tr.t);
@@ -632,7 +658,7 @@ function replan(){
     if(!drv){tr.why='司機不足或工時已滿';continue}
     const pm=pre(bus),[a,e]=span(bus),l=last(drv);if(l&&a<=l[1])l[1]=Math.max(l[1],e);else drv.segs.push([a,e]);
     drv.min=drv.segs.reduce((s,g)=>s+g[1]-g[0],0);drv.busy=tr.end;drv.trips++;drv.buses.add(bus);
-    tr.pre=pm;tr.preFrom=bl[bus]?'上一班終點':'總站';tr.dk=bl[bus]?dhKm(bl[bus],x.st):dhKm(x.dp,x.st);tr.post=0;
+    tr.pre=pm;tr.preFrom=bl[bus]?'上一班終點':x.dp.name;tr.dk=bl[bus]?dhKm(bl[bus],x.st):dhKm(x.dp,x.st);tr.post=0;
     if(!home[bus])home[bus]=x.dp;
     tr.b=bus;tr.d=drv.i;bf[bus]=tr.end;bl[bus]=x.en;lastD[bus]=drv.i;lastT[bus]=tr;
   }
@@ -905,7 +931,7 @@ function drawReal(){
   realLayer.clearLayers();const z=map.getZoom();drawLabel();
   if(z<15||!REAL.length)return;const bd=map.getBounds().pad(.1);let n=0;
   for(const s of REAL){if(!bd.contains([s[0],s[1]]))continue;if(++n>1500)break;
-    L.circleMarker([s[0],s[1]],{radius:z>=17?6:4,color:'#1d6fd6',weight:2,fillColor:'#fff',fillOpacity:.9,renderer:realRenderer}).bindTooltip(esc(s[2])+'（現有站牌）').on('click',e=>{L.DomEvent.stopPropagation(e);if(S.pickDepot)return setDepot(s[0],s[1],s[2]+'場站');if(S.edit)addReal(s)}).addTo(realLayer)}
+    L.circleMarker([s[0],s[1]],{radius:z>=17?6:4,color:'#1d6fd6',weight:2,fillColor:'#fff',fillOpacity:.9,renderer:realRenderer}).bindTooltip(esc(s[2])+'（現有站牌）').on('click',e=>{L.DomEvent.stopPropagation(e);if(S.pickDepot)return onMapClick(e);if(S.edit)addReal(s)}).addTo(realLayer)}
 }
 let realRenderer;
 function nameFor(lat,lng){const rs=nearReal(lat,lng,300);if(rs)return rs[2]+'附近';
@@ -1017,12 +1043,16 @@ function estBox(r){const e=est(r);if(e.n<2)return `<p class="mut">設滿 2 站�
    <div><small>尖峰最擠路段</small><b>${e.peak.toLocaleString()} 人/時</b></div><div><small>建議尖峰班距</small><b>${rec>=30?'30+':rec} 分</b></div></div>
    <p class="mut" style="margin:0">以平均每車 ${cap} 人計，尖峰大約需要 ${buses} 輛車、${Math.ceil(buses*1.9)} 位司機。</p></div>`}
 
-function depotBox(r){const dp=depotOf(r);if(!dp)return '';const st=ptStart(r),en=ptEnd(r),out=dhMin(dp,st),back=dhMin(en,dp),pk=S.pickDepot===r.id;
-  return `<h3>總站（場站）</h3><p style="margin:4px 0">${dp.start?`目前以起站「${esc(dp.name)}」當總站，出車不用空車行駛。`:`總站：<b>${esc(dp.name)}</b>。出車到起站約 ${out} 分（${dhKm(dp,st).toFixed(1)} 公里），收班從終點回場約 ${back} 分。`}</p>
-   <div class="row"><button class="btn ${pk?'pri':''}" data-depot="${r.id}">${pk?'請點地圖選位置…':'在地圖上設定總站'}</button>${dp.start?'':`<button class="btn" data-depot0="${r.id}">改回用起站</button>`}</div>
-   <p class="mut" style="margin:4px 0">每台車當天第一班從總站開到起站，最後一班結束後開回總站；同一台車換到別的路線，會先從上一班的終點空車開過去。空車時間算司機工時，也要付油錢。</p>`}
-function setDepot(lat,lng,name){const r=S.routes.find(x=>x.id===S.pickDepot);S.pickDepot=null;$('map').classList.remove('editing');if(!r)return;
-  r.depot={lat,lng,name:name||nameFor(lat,lng).replace(/附近$/,'')+'場站'};replan();drawStops();render();save();toast(r.name+' 的總站設在「'+r.depot.name+'」')}
+function depotBox(r){const st=ptStart(r);if(!st)return '';const dp=depotOf(r),en=ptEnd(r),pk=S.pickDepot===r.id,list=depotsFor(r).slice(0,8);
+  const bad=r.depotId&&!dp?DEP[r.depotId]:null;
+  return `<h3>總調度站</h3>${dp?`<p style="margin:4px 0">從 <b>${esc(dp.name)}</b> 出車：空車開到起站「${esc(st.name)}」約 ${dhMin(dp,st)} 分（${dhKm(dp,st).toFixed(1)} 公里），收班從終點回站約 ${dhMin(en,dp)} 分。</p>`
+    :`<p class="warn" style="margin:4px 0">⚠ ${bad?esc(bad.name)+depotWhy(r,bad)+'，':''}這條路線還沒有總調度站，不會排出任何班次。請選一座：</p>`}
+   <div class="row"><select data-depsel="${r.id}"><option value="">— 選擇總調度站 —</option>${list.map(x=>`<option value="${x.d.id}" ${x.why?'disabled':''} ${dp===x.d?'selected':''}>${esc(x.d.name)}（${esc(x.d.city)}）・距起站 ${x.km.toFixed(1)} 公里${x.why?'・'+esc(x.why):''}</option>`).join('')}</select>
+   <button class="btn ${pk?'pri':''}" data-depot="${r.id}">${pk?'請點地圖上的「調」…':'在地圖上選'}</button></div>
+   <p class="mut" style="margin:4px 0">每個縣市有數座總調度站，路線起站不能當調度站（離起站或終點 ${DEP_MIN} 公尺內的不能選）。每台車當天第一班從調度站空車開到起站才發車，最後一班結束後開回調度站；換到別的路線要先從上一班終點空車開過去。空車時間算司機工時，也要付油錢。</p>`}
+function setDepot(id){const r=S.routes.find(x=>x.id===S.pickDepot)||S.routes.find(x=>x.id===selR);S.pickDepot=null;$('map').classList.remove('editing');if(!r)return;const d=DEP[id];if(!d)return;
+  const w=depotWhy(r,d);if(w){toast(d.name+w+'，不能當 '+r.name+' 的調度站');render();return}
+  r.depotId=id;delete r.depot;replan();drawStops();render();save();toast(r.name+' 改從「'+d.name+'」出車')}
 function fareBox(r){const F=fareOf(r),fr=fareRange(r),e=est(r),st=(k,lab,v,unit='')=>`<div class="row" style="gap:6px;margin:4px 0"><span style="min-width:7em">${lab}</span><button class="x" data-fs="${r.id}:${k}:-1" aria-label="減少">−</button><b style="min-width:4.5em;text-align:center">${unit==='$'?'$'+v:v+unit}</b><button class="x" data-fs="${r.id}:${k}:1" aria-label="增加">＋</button></div>`;
   return `<h3>票價</h3><div class="seg" role="group" aria-label="收費方式">${[['flat','一段票'],['section','分段票'],['distance','里程計費']].map(([k,n])=>`<button class="${F.type===k?'on':''}" data-ft="${r.id}:${k}">${n}</button>`).join('')}</div>
    ${F.type==='flat'?st('price','票價',F.price,'$'):F.type==='section'?(F.cuts&&F.cuts.length?`<div class="row" style="gap:6px;margin:4px 0"><span>自訂分段點 ${cutPositions(r,F).length} 個，共 <b>${cutPositions(r,F).length+1} 段</b></span><button class="btn" data-cutauto="${r.id}">改回依里程平均切分</button></div>`:st('n','分幾段',F.n,' 段'))+st('price','每段票價',F.price,'$'):st('base','起程票價',F.base,'$')+st('baseKm','起程含',F.baseKm,' 公里')+st('perKm','之後每公里',F.perKm,'$')}
@@ -1173,7 +1203,7 @@ function drawGantt(){
   const draw=()=>{const W=s.clientWidth,H=s.clientHeight,lm=56,n=rows.length+1,rh=Math.min(26,(H-22)/n),x=t=>lm+(t-DAY0)/(DAYEND-DAY0)*(W-lm-6);
     let h='';for(let t=360;t<=1440;t+=(W<520?180:120)){h+=`<line x1="${x(t)}" x2="${x(t)}" y1="0" y2="${H-18}" stroke="var(--line)"/><text x="${x(t)}" y="${H-4}" text-anchor="middle">${hm(t)}</text>`}
     rows.forEach((b,i)=>{const y=i*rh+2;h+=`<text x="2" y="${y+rh*.65}">${esc(b.no)}</text>`;
-      for(const rr of S.routes)for(const t of plans[rr.id].trips)if(t.b===b.id)h+=(t.pre?`<rect x="${x(t.t-t.pre)}" y="${y+3}" width="${Math.max(1,x(t.t)-x(t.t-t.pre))}" height="${rh-11}" fill="var(--mut)" opacity=".35"><title>空車${t.preFrom==='總站'?'出車':'調度'} ${t.pre} 分（從${t.preFrom}開到${esc(rr.name)}起站）</title></rect>`:'')+(t.post?`<rect x="${x(t.end)}" y="${y+3}" width="${Math.max(1,x(t.end+t.post)-x(t.end))}" height="${rh-11}" fill="var(--mut)" opacity=".35"><title>空車回場 ${t.post} 分</title></rect>`:'')+`<rect x="${x(t.t)}" y="${y}" width="${Math.max(1.5,x(t.end)-x(t.t)-1)}" height="${rh-5}" rx="2" fill="${rr.id===r.id?rr.color:'var(--mut)'}" opacity="${rr.id===r.id?.9:.45}"><title>${esc(rr.name)} ${hm(t.t)}–${hm(t.end)}・司機 ${t.d+1} 號${t.pre?'・發車前空車 '+t.pre+' 分':''}</title></rect>`});
+      for(const rr of S.routes)for(const t of plans[rr.id].trips)if(t.b===b.id)h+=(t.pre?`<rect x="${x(t.t-t.pre)}" y="${y+3}" width="${Math.max(1,x(t.t)-x(t.t-t.pre))}" height="${rh-11}" fill="var(--mut)" opacity=".35"><title>空車${t.preFrom==='上一班終點'?'調度':'出車'} ${t.pre} 分（從${esc(t.preFrom)}開到${esc(rr.name)}起站）</title></rect>`:'')+(t.post?`<rect x="${x(t.end)}" y="${y+3}" width="${Math.max(1,x(t.end+t.post)-x(t.end))}" height="${rh-11}" fill="var(--mut)" opacity=".35"><title>空車回調度站 ${t.post} 分</title></rect>`:'')+`<rect x="${x(t.t)}" y="${y}" width="${Math.max(1.5,x(t.end)-x(t.t)-1)}" height="${rh-5}" rx="2" fill="${rr.id===r.id?rr.color:'var(--mut)'}" opacity="${rr.id===r.id?.9:.45}"><title>${esc(rr.name)} ${hm(t.t)}–${hm(t.end)}・司機 ${t.d+1} 號${t.pre?'・發車前空車 '+t.pre+' 分':''}</title></rect>`});
     const y=rows.length*rh+2;h+=`<text x="2" y="${y+rh*.65}" style="fill:var(--coral)">缺班</text>`;miss.forEach(t=>h+=`<rect x="${x(t.t)}" y="${y}" width="3" height="${rh-5}" fill="var(--coral)"/>`);
     h+=`<line x1="${x(S.time)}" x2="${x(S.time)}" y1="0" y2="${H-18}" stroke="var(--ink)" stroke-dasharray="3 3"/>`;s.innerHTML=h};
   s.parentNode.style.height=Math.max(140,(rows.length+1)*24+30)+'px';
@@ -1212,7 +1242,7 @@ function pHelp(){return `<h2>怎麼玩</h2>
   <p><b>1. 規劃路線。</b>在「路線」按「規劃新路線」，點地圖設站。地圖放大後會出現藍色的真實公車站（資料來自 OpenStreetMap），設在現有站牌免設站費，站名沿用真實站名，點站名可改。路線分「來回線」和「循環線」；來回線每設一站都會跳出選單，讓你決定這一站要「雙邊設站」（回程自動設在馬路對面的同名站牌）、只設去程或只設回程，每站可以不同。新站會自動插在多繞最少路的位置，中途補站不用一格一格調；站點清單可以拖拉 ⠿ 調整順序，也可以按「自動排成最短路線」（起點和終點不變）。規劃階段免費，游標旁會即時顯示在那裡設站的預估上車人數，路線卡片也會算出每日乘客、尖峰最擠路段和建議班距。覺得划算再按「確認開通」付費。</p>
   <p><b>2. 排點。</b>「排班」有兩種方式：<b>班距排法</b>是每個時段設定幾分鐘一班；<b>固定班次</b>是自己輸入每一班的發車時刻。系統會算出一趟來回要多久、每時段需要幾輛車，並畫出車輛運用圖；車或司機不夠，那些班次就會缺班。</p>
   <p><b>3. 營運賺錢。</b>乘客在站牌等車，上車付票價。每條路線可以在路線卡片設定票價：一段票、分段票（2–5 段，跨段要多付）或里程計費。乘客心中有合理票價（8 公里內約 $15，更遠每公里多約 $1.5）：收得比合理貴，搭車的人會明顯變少；便宜一點會吸引更多人。長路線用分段票或里程計費，比較能從長途乘客多收一點。等超過 ${PATIENCE} 分鐘或擠不上車就會離開，口碑下降、明天人變少；服務好口碑上升，人越來越多。</p>
-  <p><b>4. 調度車輛。</b>每台車都有車號。在「排班」把車號拖進路線就完成調度，一條路線可以混用不同車型，同一台車也能同時調度到多條路線，系統會自動接續班次。路線可設定允許的車型，不符合的車會反灰。</p><p><b>5. 司機工時。</b>每個班次發車前 30 分到收班後 30 分算工時，中間更長的休息不算；每人每天最多 10 小時，超過 8 小時算加班。</p><p><b>區間車與路線圖。</b>「報表」的區間人流分析會畫出每個路段的載客人次，標出最擠的區間；需求集中在一段時，可以按「開區間車」，選起訖站建立一條共用站牌的區間路線，車輛只在那段來回跑。路線卡片的「匯出路線圖」可以下載站牌式路線圖（PNG）。</p><p><b>即時監控。</b>地圖上的小公車就是行駛中的班次，底下的色條是載客率（綠、黃、紅）。點一下或按住公車，左下角會出現即時載客：車上幾人、下一站、站上候車人數，以及車上乘客各要到哪一站。</p><p><b>站牌人潮。</b>站牌的顏色代表候車人潮：白色沒人、綠色 1–9 人、黃色 10–24 人、橘色 25–49 人、紅色 50 人以上，右上角的數字是正在等車的人數。點站牌可以看各路線、各方向各有多少人在等、要去哪裡、最久等了幾分鐘，以及下一班車幾分鐘後到、車上還有多少空位。</p><p><b>總站與空車。</b>每條路線可以在路線卡片設定總站（場站）。車輛每天第一班從總站開到起站，最後一班後開回總站；同一台車跑完一條路線再去另一條，要先從上一班的終點空車開過去，趕不上就不能排那一班。空車時間算司機工時、也耗油，在車輛運用圖上以灰色淺色塊顯示。</p><p><b>市府任務。</b>「任務」分頁會不定時出現市府或機關委託的通勤專車訂單：指定起訖點、早晚發車時刻和天數。接單後隔天開始，把車拖進那條專車路線，每準時開出一班就付錢；全部準時完成還有獎金。</p><p><b>6. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
+  <p><b>4. 調度車輛。</b>每台車都有車號。在「排班」把車號拖進路線就完成調度，一條路線可以混用不同車型，同一台車也能同時調度到多條路線，系統會自動接續班次。路線可設定允許的車型，不符合的車會反灰。</p><p><b>5. 司機工時。</b>每個班次發車前 30 分到收班後 30 分算工時，中間更長的休息不算；每人每天最多 10 小時，超過 8 小時算加班。</p><p><b>區間車與路線圖。</b>「報表」的區間人流分析會畫出每個路段的載客人次，標出最擠的區間；需求集中在一段時，可以按「開區間車」，選起訖站建立一條共用站牌的區間路線，車輛只在那段來回跑。路線卡片的「匯出路線圖」可以下載站牌式路線圖（PNG）。</p><p><b>即時監控。</b>地圖上的小公車就是行駛中的班次，底下的色條是載客率（綠、黃、紅）。點一下或按住公車，左下角會出現即時載客：車上幾人、下一站、站上候車人數，以及車上乘客各要到哪一站。</p><p><b>站牌人潮。</b>站牌的顏色代表候車人潮：白色沒人、綠色 1–9 人、黃色 10–24 人、橘色 25–49 人、紅色 50 人以上，右上角的數字是正在等車的人數。點站牌可以看各路線、各方向各有多少人在等、要去哪裡、最久等了幾分鐘，以及下一班車幾分鐘後到、車上還有多少空位。</p><p><b>總調度站與空車。</b>每個縣市有數座總調度站（地圖上的「調」字），每條路線都要在路線卡片選一座，沒選就不會排班；起站不能當調度站，離起站或終點 400 公尺內的不能選。車輛每天第一班從調度站空車開到起站才發車，最後一班後開回調度站；同一台車跑完一條路線再去另一條，要先從上一班的終點空車開過去，趕不上就不能排那一班。空車時間算司機工時、也耗油，在車輛運用圖上以灰色淺色塊顯示。</p><p><b>市府任務。</b>「任務」分頁會不定時出現市府或機關委託的通勤專車訂單：指定起訖點、早晚發車時刻和天數。接單後隔天開始，把車拖進那條專車路線，每準時開出一班就付錢；全部準時完成還有獎金。</p><p><b>6. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
   <h3>經營小訣竅</h3><p>尖峰（07–09、17–19）需求是離峰的近兩倍，班距要密；深夜少發車省油錢。一輛車全天跑大約需要兩位司機。電動巴士貴，但每公里成本只有柴油車的三分之一。</p>
   <p class="mut">地圖：© OpenStreetMap 貢獻者；道路路徑：OSRM。需求熱區與數值為遊戲設定，非真實運量。</p>`}
 
@@ -1251,7 +1281,7 @@ function showShort(rid,a,b){const r=S.routes.find(x=>x.id===rid);if(!r)return;co
   draw();$('noShort').onclick=()=>$('modal').innerHTML='';
   $('mkShort').onclick=()=>{const ids=r.stops.slice(sel.a,sel.b+1);let back=null;
     if(r.back&&r.back.length){const near=t=>{let bi=0,bd=1e12;r.back.forEach((id,i)=>{const x=sd(id,t);if(x<bd){bd=x;bi=i}});return bi};const ib=near(ids.at(-1)),ia=near(ids[0]);if(ib<ia)back=r.back.slice(ib,ia+1)}
-    const id=S.nextRoute++;S.routes.push({id,name:(r.name.replace(/路$/,''))+'區',color:r.color,stops:ids,back,kind:'two',hw:[20,10,15,10,0],mode:'hw',times:[],allow:r.allow.slice(),buses:[],geo:{},draft:true,parent:r.id});
+    const id=S.nextRoute++;S.routes.push({id,name:(r.name.replace(/路$/,''))+'區',color:r.color,stops:ids,back,kind:'two',hw:[20,10,15,10,0],mode:'hw',times:[],allow:r.allow.slice(),buses:[],geo:{},draft:true,parent:r.id,depotId:r.depotId});
     $('modal').innerHTML='';selR=id;tab='routes';replan();drawStops();drawRoutes();render();save();route(S.routes.at(-1));toast('區間車已建立，確認後按「確認開通」，再到排班配車')}}
 
 /* ===== 匯出路線圖（站牌式路線圖） ===== */
@@ -1333,8 +1363,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.export){showExport(+d.export);return}
   if(d.ft){const [rid,t]=d.ft.split(':'),r=S.routes.find(x=>x.id===+rid);r.fare={...fareOf(r),type:t};render();save();return}
   if(d.fs){const [rid,k,v]=d.fs.split(':'),r=S.routes.find(x=>x.id===+rid),F=fareOf(r),lim={price:[5,60],n:[2,5],base:[5,60],baseKm:[1,20],perKm:[1,10]}[k];F[k]=Math.max(lim[0],Math.min(lim[1],F[k]+ +v));r.fare=F;render();save();return}
-  if(d.depot){const id=+d.depot;S.pickDepot=S.pickDepot===id?null:id;if(S.pickDepot&&S.edit)setEdit(null);$('map').classList.toggle('editing',!!S.pickDepot);render();if(S.pickDepot)toast('點地圖上的位置當作總站（場站）');return}
-  if(d.depot0){const r=S.routes.find(x=>x.id===+d.depot0);r.depot=null;replan();drawStops();render();save();return}
+  if(d.depot){const id=+d.depot;S.pickDepot=S.pickDepot===id?null:id;if(S.pickDepot&&S.edit)setEdit(null);$('map').classList.toggle('editing',!!S.pickDepot);render();if(S.pickDepot)toast('點地圖上的「調」字選總調度站');return}
   if(d.cut){const [rid,sid]=d.cut.split(':').map(Number),r=S.routes.find(x=>x.id===rid),F=fareOf(r);
     let cs=F.cuts&&F.cuts.length?F.cuts.slice():[];
     cs=cs.includes(sid)?cs.filter(x=>x!==sid):cs.concat(sid);r.fare={...F,cuts:cs};render();save();toast(cs.length?`分段點 ${cs.length} 個，共 ${cutPositions(r,r.fare).length+1} 段`:'沒有自訂分段點，改回依里程平均切分');return}
@@ -1389,6 +1418,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='reset'||b.id==='menuBtn'){showRecords();return}
 });
 document.addEventListener('change',e=>{const el=e.target,r=S.routes.find(x=>x.id===selR);
+  if(el.dataset.depsel!==undefined){S.pickDepot=+el.dataset.depsel;if(el.value)setDepot(el.value);else{S.pickDepot=null}return}
   if(el.id==='dwin'){S.dwell=Math.max(3,Math.min(30,Math.round(+el.value)||10));replan();render();save();return}
   if(el.dataset.hwin!==undefined){r.hw[+el.dataset.hwin]=Math.max(0,Math.min(120,Math.round(+el.value)||0));replan();render();save();return}
 });
@@ -1421,7 +1451,7 @@ document.addEventListener('drop',e=>{const z=e.target.closest?.('.zone,.pool');i
 
 /* ===== 主迴圈 ===== */
 function start(saved){
-  S=saved&&saved.v===1?saved:(load()||fresh());S.edit=null;S.pickDepot=null;S.routes.forEach(r=>{if(!r.mission&&r.allow&&r.allow.length===3&&['mid','big','ev'].every(k=>r.allow.includes(k)))r.allow=ALLC.slice()});if(!S.missions){S.missions={offers:[],active:[],nextId:1,done:0,earned:0};genOffers(2)}S.started=S.started||Date.now();if(!S.stats){S.stats={board:0,rev:0,net:0,best:null};for(const h of S.hist||[]){S.stats.board+=h.board;S.stats.rev+=h.rev;S.stats.net+=h.net;if(!S.stats.best||h.net>S.stats.best.net)S.stats.best={day:h.day,net:h.net}}}S.routes.forEach(r=>{r.mode=r.mode||'hw';r.times=r.times||[];r.allow=r.allow||['mid','big','ev'];r.kind=r.kind||'two';r.back=r.back||null;r.geo=r.geo||{};if(r.path){r.geo[0]={key:r.stops.join(','),path:r.path,legs:r.legs}}r.path=r.legs=undefined});
+  S=saved&&saved.v===1?saved:(load()||fresh());S.edit=null;S.pickDepot=null;S.routes.forEach(r=>{if(!r.mission&&r.allow&&r.allow.length===3&&['mid','big','ev'].every(k=>r.allow.includes(k)))r.allow=ALLC.slice()});if(!S.missions){S.missions={offers:[],active:[],nextId:1,done:0,earned:0};genOffers(2)}S.started=S.started||Date.now();if(!S.stats){S.stats={board:0,rev:0,net:0,best:null};for(const h of S.hist||[]){S.stats.board+=h.board;S.stats.rev+=h.rev;S.stats.net+=h.net;if(!S.stats.best||h.net>S.stats.best.net)S.stats.best={day:h.day,net:h.net}}}S.routes.forEach(r=>{if(!r.draft&&r.stops.length>1&&!depotOf(r))autoDepot(r);delete r.depot;r.mode=r.mode||'hw';r.times=r.times||[];r.allow=r.allow||['mid','big','ev'];r.kind=r.kind||'two';r.back=r.back||null;r.geo=r.geo||{};if(r.path){r.geo[0]={key:r.stops.join(','),path:r.path,legs:r.legs}}r.path=r.legs=undefined});
   if(!S.buses){S.buses=[];S.nextBus=101;const pool={};for(const k in BUS){pool[k]=[];for(let i=0;i<(S.owned?.[k]||0);i++)pool[k].push(newBus(k).id)}
     S.routes.forEach(r=>{r.buses=(pool[r.type||'mid']||[]).splice(0,r.fleet||0);r.fleet=undefined;r.type=undefined});S.owned=undefined}
   initMap();replan();drawStops();render();
@@ -1439,7 +1469,7 @@ function start(saved){
   if(!(S.tut&&S.day===1)&&S.seenBuild!==BUILD)setTimeout(showUpdate,600);
   watchUpdates();
   if(S.tut&&S.day===1){S.tut=false;$('modal').innerHTML=`<div class="modal"><div><h2>歡迎來到台北公車調度室</h2>
-    <p>你已經有一條「1路」從台北車站沿忠孝東路開到市府轉運站，去程停 15 站、回程停 12 站（只設在單側的站牌只有一個方向停），調度了 7 輛中型巴士（大宇 BC211MA），車輛池還有 1 輛，14 位司機待命。</p><p>地圖涵蓋全台灣，右上角可以直接移到各縣市；放大地圖就會載入那一帶的真實公車站。到「車隊」可以買 23 款台灣實際在跑的公車，從小巴、電動車到雙節車都有。</p><p>到「排班」把車號拖進路線、調整班距或改成固定班次；到「路線」規劃新路線先看預估流量。遊戲 1 倍速約是真實時間的 10 倍。</p>
+    <p>你已經有一條「1路」從台北車站沿忠孝東路開到市府轉運站，去程停 15 站、回程停 12 站（只設在單側的站牌只有一個方向停），調度了 7 輛中型巴士（大宇 BC211MA），車輛池還有 1 輛，14 位司機待命。車子每天從最近的總調度站（地圖上的「調」字）空車開到起站才發車，新路線開通前要先選好調度站。</p><p>地圖涵蓋全台灣，右上角可以直接移到各縣市；放大地圖就會載入那一帶的真實公車站。到「車隊」可以買 23 款台灣實際在跑的公車，從小巴、電動車到雙節車都有。</p><p>到「排班」把車號拖進路線、調整班距或改成固定班次；到「路線」規劃新路線先看預估流量。遊戲 1 倍速約是真實時間的 10 倍。</p>
     <div class="row"><button class="btn pri" id="go">開始營運</button></div></div></div>`;$('go').onclick=()=>{$('modal').innerHTML='';save()}}
 }
 window.__bus={get T(){return T},subOf,get CITIES(){return CITIES},get S(){return S},get REAL(){return REAL},get BUNDLED(){return BUNDLED},get map(){return map},stopById:id=>stopById(id),replan:()=>{replan();drawStops();render()},plans,endDay:()=>{S.time=DAYEND;endDay()}};
