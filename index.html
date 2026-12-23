@@ -135,7 +135,8 @@ p{margin:0 0 10px}
 .btn.pri{background:var(--brand);color:var(--on-brand);border-color:var(--brand);font-weight:700;letter-spacing:.04em}
 .btn.pri:hover{background:color-mix(in srgb,var(--brand) 85%,#000)}
 .btn.warn{color:var(--coral)}
-table.avail{font-size:13px;width:100%}table.avail td:last-child{white-space:nowrap}table.avail td{padding:5px 4px;vertical-align:middle}table.avail tr.k2 td,table.avail tr.k3 td,table.avail tr.k4 td{color:var(--mut)}table.avail tr.k1_5 td:nth-child(2){color:var(--coral)}
+.evbar{border:1px solid #c9a227;background:#fff7d6;padding:6px 8px;margin:0 0 10px;font-size:13px}.evbar div+div{margin-top:3px}
+table.avail{font-size:13px;width:100%}table.avail td:last-child{white-space:nowrap}table.avail td{padding:5px 4px;vertical-align:middle}table.avail tr.k2 td,table.avail tr.k3 td,table.avail tr.k4 td{color:var(--mut)}table.avail tr.k1_5 td:nth-child(2),table.avail tr.k1_7 td:nth-child(2){color:var(--coral)}
 .deps button small{font-size:10px;margin-left:2px;display:inline;line-height:1}
 .deps{align-items:flex-start}
 .deps button{line-height:1.4}
@@ -389,6 +390,8 @@ const MODEL=Object.fromEntries(MODELS.map(m=>[m.id,m]));
 const SP=b=>MODEL[b.model]||CLS[b.type];
 const COL=['#e4572e','#2a7de1','#16a06b','#9b51e0','#d99a00','#d6336c','#0e9aa7','#7a5c3e'];
 const POSTED=22;  // 公告運價：乘客付的票價和公告運價的差額由政府補貼給業者
+/* 每個人願意等的時間不一樣：5 到 60 分鐘隨機，約一成的人會一直等下去 */
+const patience=()=>Math.random()<.1?1e6:5+Math.random()*55;
 const FARE=15,FARE_DEF={type:'flat',price:15,n:2,base:15,baseKm:5,perKm:3},HIRE=10000,ROUTE_COST=30000,STOP_COST=8000,SHELTER=25000,PATIENCE=25,SPEED=20,DWELL=.5,LAYOVER=6;
 const PER=[[360,420,'清晨 06–07'],[420,540,'早尖峰 07–09'],[540,1020,'離峰 09–17'],[1020,1140,'晚尖峰 17–19'],[1140,1380,'夜間 19–23']];
 const HW=[0,5,6,8,10,12,15,20,30];
@@ -411,14 +414,14 @@ function fresh(){
   const s={v:1,city:'taipei',day:1,time:400,money:START_MONEY,started:Date.now(),stats:{board:0,rev:0,net:0,best:null},rep:1,drivers:14,buses:[],nextBus:101,nextStop:Math.max(...st.map(x=>x.id))+1,nextRoute:2,
     stops:st,routes:[{id:1,name:'1路',color:COL[0],stops:R1.out.slice(),back:R1.back.slice(),hw:[15,15,15,15,20],mode:'hw',times:[],allow:ALLC.slice(),buses:[],kind:'two',geo:{}}],
     today:z(),hist:[],tut:true};
-  S=s;for(let i=0;i<8;i++)newBus('bc211ma');s.routes[0].buses=s.buses.slice(0,7).map(b=>b.id);autoDepot(s.routes[0]);s.missions={offers:[],active:[],nextId:1,done:0,earned:0};s.seenBuild=BUILD;genOffers(2);return s;
+  S=s;for(let i=0;i<8;i++)newBus('bc211ma');s.routes[0].buses=s.buses.slice(0,7).map(b=>b.id);autoDepot(s.routes[0]);s.buses.forEach(b=>b.depot=s.routes[0].depotId);s.missions={offers:[],active:[],nextId:1,done:0,earned:0};s.seenBuild=BUILD;genOffers(2);return s;
 }
 function z(){return {rev:0,fuel:0,board:0,lost:0,km:0}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* 版本：每次更新改 BUILD。進行中的存檔會自動套用新規則；開局才決定的內容（例如 1 路的站序）則詢問要不要換成新版 */
-const BUILD='2026-12-20i';
-const CHANGES=['車輛運用圖改成顯示全部車輛，並多一列「閒置車」：每 15 分鐘有幾台車沒事，一眼看出還能加多少班次','班距排法也能微調單一班次：點那一班就能改時間、提早或延後 5 分、刪除，其他班次照班距不變；改過的班次標 ✎，可以一鍵恢復','聯營路線的班表分得出誰發車：同業的班次是虛線框、標公司簡稱，上方列出你和對方各幾班；車輛運用圖也多了對方車的列，地圖上對方的車用對方的顏色','排班可以一班一班派車：點任一班次，列出每台車那時候能不能派（可用、正在跑別的班、空車趕不上、車型不符），按「派這台」就指定；拖車進路線仍可當自動排班的班底','「報表」新增歷史營運：列出之前每一天的載客、流失、滿意度和收支，點任一天可以看收支明細和各路線成績；也有近 7 天合計和平假日平均','同業不再開跟你一模一樣的路線：只會重疊一段，另一頭岔到別的熱點','可以替自己的公司取名：到「報表」最上面改名，畫面左上角會顯示','區分平日與假日：週六、日沒有通勤尖峰、人潮在白天，市府專車停駛；排班頁可以分開設定平日班表和假日班表（你的假日班表已先用離峰班距自動建好）','票價補貼：公告運價每段 $22，乘客付 $15、差額 $7 由政府補貼，所以每位乘客實收 $22（結算會分開列出）','開放同業競爭：其他客運會慢慢在你熱門的路線旁開競爭路線搶客，也可能提議跟你聯營；新的「同業」分頁可以查看和回覆','新增各縣市的「總調度站」：每條路線都要選一座調度站，車從調度站空車開到端點才發車，起站不能當調度站。你現有的路線已經自動分配到最近、可用的調度站，可以在路線卡片改','新路線、區間車開通前要先選總調度站，沒選就不會排班','排班頁新增「合併排班表」：主線和區間車（同名的直達車、副線也算）放在一起看，還會提醒幾乎同時發車的班次','市府專車會顯示載客：早上只跑去程載員工、傍晚只跑回程，另一趟空車','共站的路線：候車的人先來先上，只要來的車會到他要去的站就上車，不一定等原本那條路線','新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
+const BUILD='2026-12-23a';
+const CHANGES=['車輛改成停在調度站：路線自動用自己調度站的車，原本配在路線上的車已經移到那條路線的調度站；站內不夠時可以跨站借車，開完那班空車回原站','排班頁精簡：只留班次、缺班、調度站車數、班距與需車、發車時刻和運用圖，其他收進可展開的區塊','等車的人耐心不同：5 到 60 分鐘隨機，約一成的人會一直等','新增政府政策與活動：電動車半價、新車 7 折、油價大跌、乘客加碼補貼、捷運維修人潮增加、大型活動、零利率貸款、新闢路線免開辦費，不定時出現幾天','車輛運用圖改成顯示全部車輛，並多一列「閒置車」：每 15 分鐘有幾台車沒事，一眼看出還能加多少班次','班距排法也能微調單一班次：點那一班就能改時間、提早或延後 5 分、刪除，其他班次照班距不變；改過的班次標 ✎，可以一鍵恢復','聯營路線的班表分得出誰發車：同業的班次是虛線框、標公司簡稱，上方列出你和對方各幾班；車輛運用圖也多了對方車的列，地圖上對方的車用對方的顏色','排班可以一班一班派車：點任一班次，列出每台車那時候能不能派（可用、正在跑別的班、空車趕不上、車型不符），按「派這台」就指定；拖車進路線仍可當自動排班的班底','「報表」新增歷史營運：列出之前每一天的載客、流失、滿意度和收支，點任一天可以看收支明細和各路線成績；也有近 7 天合計和平假日平均','同業不再開跟你一模一樣的路線：只會重疊一段，另一頭岔到別的熱點','可以替自己的公司取名：到「報表」最上面改名，畫面左上角會顯示','區分平日與假日：週六、日沒有通勤尖峰、人潮在白天，市府專車停駛；排班頁可以分開設定平日班表和假日班表（你的假日班表已先用離峰班距自動建好）','票價補貼：公告運價每段 $22，乘客付 $15、差額 $7 由政府補貼，所以每位乘客實收 $22（結算會分開列出）','開放同業競爭：其他客運會慢慢在你熱門的路線旁開競爭路線搶客，也可能提議跟你聯營；新的「同業」分頁可以查看和回覆','新增各縣市的「總調度站」：每條路線都要選一座調度站，車從調度站空車開到端點才發車，起站不能當調度站。你現有的路線已經自動分配到最近、可用的調度站，可以在路線卡片改','新路線、區間車開通前要先選總調度站，沒選就不會排班','排班頁新增「合併排班表」：主線和區間車（同名的直達車、副線也算）放在一起看，還會提醒幾乎同時發車的班次','市府專車會顯示載客：早上只跑去程載員工、傍晚只跑回程，另一趟空車','共站的路線：候車的人先來先上，只要來的車會到他要去的站就上車，不一定等原本那條路線','新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
 function r1Outdated(){const r=S.routes.find(x=>x.id===1&&!x.mission);if(!r)return false;const nm=id=>{const st=stopById(id);return st?st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4):''};
   const want=o=>o.map(id=>{const st=R1.stops.find(x=>x.id===id);return st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4)}).join('|');
   return r.stops.map(nm).join('|')!==want(R1.out)||(r.back||[]).map(nm).join('|')!==want(R1.back)}
@@ -518,7 +521,7 @@ function stopMonitor(){let box=$('stopMon');if(!stopSel){if(box)box.remove();ret
    <div style="margin-top:6px;display:flex;justify-content:space-between"><b>候車 ${tot} 人</b><span>人潮：${lvN}</span></div>
    ${ws.length?`<ul style="max-height:200px">${rows}</ul>`:'<p class="mut">這站還沒有開通的路線。</p>'}
    <div class="wlegend"><span><i style="background:#fff"></i>0</span><span><i style="background:#9fd6a8"></i>1–9</span><span><i style="background:#f2d256"></i>10–24</span><span><i style="background:#f0964a"></i>25–49</span><span><i style="background:#f2543d"></i>50+</span></div>
-   <p class="mut" style="margin:6px 0 0">等超過 ${PATIENCE} 分鐘的乘客會放棄離開。</p>`}
+   <p class="mut" style="margin:6px 0 0">每個人願意等的時間不同（5–60 分鐘，約一成會一直等），等不到就離開。</p>`}
 
 function drawRoutes(){
   routeLayer.clearLayers();
@@ -659,7 +662,7 @@ const ptEnd=r=>{if(turnOf(r,1))return ptStart(r);const ls=lines(r),s=stopById(ls
 const dhKm=(a,b)=>a&&b?hav([a.lat,a.lng],[b.lat,b.lng])*1.3/1000:0;
 const dhMin=(a,b)=>{const k=dhKm(a,b);return k<.05?0:Math.ceil(k/SPEED*60)};
 function replan(){
-  const all=[];
+  syncDepBuses();const all=[];
   for(const r of S.routes){
     if(!r.mission&&!r.draft&&r.stops.length>1){const e=est(r),nd=dispatches(r).length,ns=lines(r).reduce((a,x)=>a+Math.max(0,x.length-1),0);r._ep=nd&&ns?Math.max(.3,Math.min(8,e.daily/nd/ns)):EXP_PAX}else if(r.mission)r._ep=8;
     const tm=timing(r),deps=r.stops.length>1&&!r.draft&&!(r.mission&&S.day<r.mission.start)?schedOf(r,curHol()):[];
@@ -671,13 +674,13 @@ function replan(){
   all.sort((a,b)=>a.t-b.t||a.r-b.r);
   const PC={},PINS=[],bf={},bl={},home={},lastT={},lastD={},dr=Array.from({length:S.drivers},(_,i)=>({i,busy:0,segs:[],min:0,trips:0,buses:new Set()}));
   const R={};for(const r of S.routes){if((r.mission||r.rival)&&!depotOf(r)&&r.stops.length>1)autoDepot(r);R[r.id]={r,st:ptStart(r),en:ptEnd(r),dp:depotOf(r)}}
-  for(const tr of all){const rr=R[tr.r].r,pb=(rr.pins||{})[tr.t];if(pb&&busById(pb))PINS.push({b:pb,r:rr.id,t:tr.t,pre:dhMin(R[tr.r].dp,R[tr.r].st)})}
+  for(const tr of all){const rr=R[tr.r].r,pb=(rr.pins||{})[tr.t];if(pb&&busById(pb))PINS.push({b:pb,r:rr.id,t:tr.t,pre:dhMin(busDep(pb)||R[tr.r].dp,R[tr.r].st)})}
   for(const tr of all){
     const x=R[tr.r],r=x.r;
     if(r.rival){tr.b=-1;tr.d=null;tr.pre=0;tr.post=0;tr.dk=0;continue}
     if(!x.dp){tr.why=r.depotId?'總調度站離端點太近，請重選':'尚未選定總調度站';continue}
     // 每台車：第一班從總站出車，之後從上一班的終點空車開過來
-    const pre=id=>bl[id]?dhMin(bl[id],x.st):dhMin(x.dp,x.st);
+    const pre=id=>bl[id]?dhMin(bl[id],x.st):dhMin(id>0&&busDep(id)||x.dp,x.st);
     const pin=(r.pins||{})[tr.t],pinB=pin&&busById(pin),pinOK=pinB&&canRun(pinB,r)&&(bf[pin]==null||bf[pin]+pre(pin)<=tr.t);
     // 別的班次不要搶走已經被指定給後面班次的車
     const held=id=>PINS.some(q=>q.b===id&&!(q.r===r.id&&q.t===tr.t)&&q.t>=tr.t&&q.t-q.pre<tr.end+dhMin(x.en,R[q.r].st)+5);
@@ -696,12 +699,14 @@ function replan(){
     if(!drv){const id=cands.find(c=>c<0);if(id!=null){pcs.p++;pcs.a++;tr.pre=pre(id);tr.preFrom=bl[id]?'上一班終點':x.dp.name;tr.dk=0;tr.post=0;tr.b=id;tr.d=null;tr.co=r.pool.co;bf[id]=tr.end;bl[id]=x.en;continue}tr.why='司機不足或工時已滿';continue}
     const pm=pre(bus),[a,e]=span(bus),l=last(drv);if(l&&a<=l[1])l[1]=Math.max(l[1],e);else drv.segs.push([a,e]);
     drv.min=drv.segs.reduce((s,g)=>s+g[1]-g[0],0);drv.busy=tr.end;drv.trips++;drv.buses.add(bus);
-    tr.pre=pm;tr.preFrom=bl[bus]?'上一班終點':x.dp.name;tr.dk=bl[bus]?dhKm(bl[bus],x.st):dhKm(x.dp,x.st);tr.post=0;
-    if(!home[bus])home[bus]=x.dp;
-    pcs.a++;tr.b=bus;tr.d=drv.i;bf[bus]=tr.end;bl[bus]=x.en;lastD[bus]=drv.i;lastT[bus]=tr;
+    const hd=busDep(bus)||x.dp,brw=hd!==x.dp;
+    tr.pre=pm;tr.preFrom=bl[bus]?(bl[bus]===hd?hd.name:'上一班終點'):hd.name;tr.dk=bl[bus]?dhKm(bl[bus],x.st):dhKm(hd,x.st);tr.post=0;tr.brw=brw?hd.name:null;
+    home[bus]=hd;pcs.a++;tr.b=bus;tr.d=drv.i;lastD[bus]=drv.i;lastT[bus]=tr;
+    if(brw){const back=dhMin(x.en,hd);tr.post=back;tr.dk+=dhKm(x.en,hd);bf[bus]=tr.end+back;bl[bus]=hd;const g=drv.segs.at(-1);if(g)g[1]=Math.max(g[1],tr.end+back+POST);drv.min=drv.segs.reduce((s,g)=>s+g[1]-g[0],0);drv.busy=tr.end+back}
+    else{bf[bus]=tr.end;bl[bus]=x.en}
   }
   // 收班：每台車最後一班結束後空車回到出車的總站
-  for(const id in lastT){const tr=lastT[id],pm=dhMin(bl[id],home[id]);if(!pm)continue;tr.post=pm;tr.dk+=dhKm(bl[id],home[id]);
+  for(const id in lastT){const tr=lastT[id],pm=dhMin(bl[id],home[id]);if(!pm||tr.brw)continue;tr.post=pm;tr.dk+=dhKm(bl[id],home[id]);
     const d=dr[tr.d],g=d.segs.find(g=>g[1]>=tr.end&&g[0]<=tr.end);if(g)g[1]=Math.max(g[1],tr.end+POST+pm);d.min=d.segs.reduce((s,g)=>s+g[1]-g[0],0)}
   for(const r of S.routes){const p=plans[r.id];p.miss=p.trips.filter(t=>t.b==null).length;r.next=p.trips.findIndex(x=>x.t>=S.time);if(r.next<0)r.next=p.trips.length}
   DPLAN=dr;
@@ -711,7 +716,43 @@ const wages=()=>DPLAN.reduce((a,d)=>a+pay(d),0);
 const PFX={mini:'SB',mid:'MA',big:'BA',hyb:'HB',ev:'EV',art:'AB'};
 function newBus(x){const m=MODEL[x],type=m?m.cls:x;const b={id:S.nextBus,no:PFX[type]+'-'+String(S.nextBus).padStart(3,'0'),type};if(m)b.model=x;S.nextBus++;S.buses.push(b);return b}
 const busRoutes=b=>S.routes.filter(r=>r.buses.includes(b.id));
+/* 車輛停在調度站：每條路線自動用「自己調度站」裡車型符合的車；要用別站的車得跨站借調，開完那班就空車回原調度站 */
+const busDep=id=>{const b=busById(id);return b&&DEP[b.depot]||null};
+const depBuses=dep=>S.buses.filter(b=>b.depot===dep);
+function syncDepBuses(){for(const r of S.routes){if(r.rival)continue;r.buses=r.depotId?S.buses.filter(b=>b.depot===r.depotId&&canRun(b,r)).map(b=>b.id):[]}}
+/* 新車停哪：選中的路線用的調度站，沒有就第一條路線的 */
+function defDep(){const r=S.routes.find(x=>x.id===selR&&mine(x)&&x.depotId)||S.routes.find(x=>mine(x)&&x.depotId);return S.newDep&&DEP[S.newDep]?S.newDep:r?r.depotId:'tp6'}
+/* 調度站下拉：有路線在用的排前面，其他依名稱 */
+function depOpts(cur){const used=new Set(S.routes.filter(mine).map(r=>r.depotId)),list=DEPOTS.slice().sort((a,b)=>(used.has(b.id)-used.has(a.id))||(a.id<b.id?-1:1));
+  return list.map(d=>`<option value="${d.id}" ${d.id===cur?'selected':''}>${esc(d.name)}${used.has(d.id)?'':'（沒有路線）'}・${depBuses(d.id).length} 台</option>`).join('')}
 const unpinBus=id=>S.routes.forEach(r=>{for(const o of [r,r.alt])if(o&&o.pins)for(const k in o.pins)if(o.pins[k]===id)delete o.pins[k]});
+
+/* ===== 政府政策與活動：不定時出現幾天，幫你加快累積資金 ===== */
+const EVS={
+  evhalf:{n:'電動公車購置補助',d:'中央推動公車電動化，電動巴士半價',days:[4,6]},
+  busdisc:{n:'公路公共運輸提升計畫',d:'所有新車打 7 折',days:[3,5]},
+  fuel:{n:'國際油價大跌',d:'油電費少 40%',days:[3,5]},
+  ride:{n:'公共運輸定期票加碼',d:'每載一位乘客，政府額外補貼 $8',days:[3,5]},
+  metro:{n:'捷運系統維修',d:'部分捷運路段停駛，公車人潮多 50%',days:[2,3]},
+  fest:{n:'大型活動',d:'活動場地 1.5 公里內的站牌人潮三倍',days:[1,2]},
+  loan0:{n:'交通事業低利貸款',d:'這幾天借的貸款零利率',days:[4,6]},
+  newline:{n:'新闢路線補助',d:'開通新路線免開辦費、新設站牌免費',days:[4,6]}};
+const evOn=k=>(S.evs||[]).some(e=>e.k===k&&e.until>=S.day);
+const evPrice=m=>(evOn('evhalf')&&m.cls==='ev'?.5:1)*(evOn('busdisc')?.7:1);
+const evFuel=()=>evOn('fuel')?.6:1;
+const evRide=()=>evOn('ride')?8:0;
+const evFest=()=>(S.evs||[]).find(e=>e.k==='fest'&&e.until>=S.day);
+function evDem(st){let m=evOn('metro')?1.5:1;const f=evFest();if(f&&st&&hav([st.lat,st.lng],[f.lat,f.lng])<1500)m*=3;return m}
+function evTick(){S.evs=(S.evs||[]).filter(e=>e.until>=S.day);if(S.evs.length>=2)return;
+  if(!(S.day===2||Math.random()<.4))return;const ks=Object.keys(EVS).filter(k=>!evOn(k));if(!ks.length)return;
+  const early=S.day<=10?['evhalf','busdisc','ride','newline','fuel']:ks,pool=ks.filter(k=>early.includes(k)),k=(pool.length?pool:ks)[Math.floor(Math.random()*(pool.length||ks.length))],E=EVS[k];
+  const len=E.days[0]+Math.floor(Math.random()*(E.days[1]-E.days[0]+1)),ev={k,from:S.day,until:S.day+len-1};
+  if(k==='fest'){const mineSt=S.routes.filter(r=>mine(r)&&!r.draft).flatMap(allIds).map(stopById).filter(Boolean),hs=CITIES[S.city].hotspots.filter(h=>mineSt.some(x=>hav([x.lat,x.lng],[h[1],h[2]])<1500));
+    const h=(hs.length?hs:CITIES[S.city].hotspots)[Math.floor(Math.random()*(hs.length||CITIES[S.city].hotspots.length))];ev.lat=h[1];ev.lng=h[2];ev.at=h[0]}
+  S.evs.push(ev);setTimeout(()=>toast('📣 '+E.n+'：'+evDesc(ev)+'（到第 '+ev.until+' 天）'),900)}
+const evDesc=e=>e.k==='fest'?e.at+' 舉辦大型活動，附近 1.5 公里內的站牌人潮三倍':EVS[e.k].d;
+function evBar(){const a=(S.evs||[]).filter(e=>e.until>=S.day);if(!a.length)return '';
+  return `<div class="evbar">${a.map(e=>`<div>📣 <b>${esc(EVS[e.k].n)}</b>：${esc(evDesc(e))}<small class="mut">・到第 ${e.until} 天</small></div>`).join('')}</div>`}
 
 /* ===== 同業競爭與聯營 =====
    同業客運會挑你載客多的路線，在同一段走廊開競爭路線搶客（共用站牌、先來先上）。
@@ -788,18 +829,19 @@ function step(dt){
     // 發車
     while(r.next<pl.trips.length&&pl.trips[r.next].t<=t1){const tr=pl.trips[r.next++],ext=r.rival||tr.co,bus=ext?{...rvBus(ext),no:COS[ext].short+'-'+(r.rival?r.name.slice(-2):String(-tr.b%10))}:tr.b!=null&&busById(tr.b);if(!bus)continue;
       T.trips.push({r:r.id,dep:tr.t,b:bus.no,on:{},load:0,cap:SP(bus).cap,pk:isPeak(tr.t)?1.1+Math.random()*.2:1,spd:1,drv:tr.d,d:0,i:0,st:'hold',at:tr.t,late:0,co:tr.co||null});
-      if(ext)continue;const km=pl.tm.km+(tr.dk||0),f=km*SP(bus).km;S.today.fuel+=f;S.money-=f;S.today.km+=km}
+      if(ext)continue;const km=pl.tm.km+(tr.dk||0),f=km*SP(bus).km*evFuel();S.today.fuel+=f;S.money-=f;S.today.km+=km}
     // 產生乘客：每個方向各自往前走，來回線每站需求一半給去程、一半給回程
     if(now>=345&&now<1395&&!r.mission){
       const q=qOf(r),f=r.kind==='loop'?1:.5;
       const F=fareOf(r);lines(r).forEach((ids,d)=>{const n=ids.length,ws=ids.map(id=>demand(stopById(id))),sts=ids.map(stopById),ck=cumKm(r,d,sts),ff=fareFn(F,ck,F.type==='section'?posOf(r,sts):null,F.type==='section'?cutPositions(r,F):null);
         for(let i=0;i<n-1;i++){const k=r.id+':'+d+':'+i,share=1/liveAt(ids[i]).length,rest=ws.slice(i+1).reduce((a,b)=>a+b,0);
-          T.acc[k]=(T.acc[k]||0)+ws[i]*share*f*.11*tf(now)*S.rep*dt;
+          T.acc[k]=(T.acc[k]||0)+ws[i]*share*f*.11*tf(now)*S.rep*dt*evDem(sts[i]);
           while(T.acc[k]>=1){T.acc[k]--;let x=Math.random()*rest,j=i+1;for(;j<n-1;j++){x-=ws[j];if(x<=0)break}
             const qq=q[d]?.[i],pr=ff(i,j),el=fareEl(pr,ck[j]-ck[i]);if(!qq)continue;let m=el>=1?1+(Math.random()<el-1?1:0):(Math.random()<el?1:0);
-            const g=subsidyOf(F,pr);while(m-->0&&qq.length<400)qq.push({d:j,t:now+Math.random()*dt,f:pr,g})}}});
+            const g=subsidyOf(F,pr);while(m-->0&&qq.length<400)qq.push({d:j,t:now+Math.random()*dt,f:pr,g,w:patience()})}}});
       // 等太久就離開
-      for(const dir of q)for(const qq of dir)while(qq.length&&t1-qq[0].t>PATIENCE){qq.shift();if(!r.rival)S.today.lost++;(r.td=r.td||z()).lost++}
+      for(const dir of q)for(const qq of dir){if(!qq.length)continue;let n=0;for(const p of qq)if(t1-p.t>(p.w??PATIENCE))n++;if(!n)continue;
+        const keep=qq.filter(p=>t1-p.t<=(p.w??PATIENCE));qq.length=0;qq.push(...keep);if(!r.rival)S.today.lost+=n;(r.td=r.td||z()).lost+=n}
     }
   }
   // 車輛到站
@@ -871,7 +913,7 @@ function arrive(r,tr,e){
     for(const [qq,set] of used){const keep=qq.filter(p=>!set.has(p));qq.length=0;qq.push(...keep)}
     const td=r.td=r.td||z();td.board+=c;td.rev+=fr+gv;
     if(r.rival||tr.co){const co=rvCo(r.rival||tr.co);co.rev=(co.rev||0)+fr+gv;co.board=(co.board||0)+c;S.today.rvBoard=(S.today.rvBoard||0)+c}
-    else{S.money+=fr+gv;S.today.rev+=fr+gv;S.today.gov=(S.today.gov||0)+gv;S.today.board+=c}
+    else{const eb=c*evRide();S.money+=fr+gv+eb;S.today.rev+=fr+gv+eb;S.today.gov=(S.today.gov||0)+gv;S.today.evb=(S.today.evb||0)+eb;S.today.board+=c}
     const sg=td.seg=td.seg||{},sk=e.d+':'+e.i;sg[sk]=(sg[sk]||0)+tr.load;const sc=td.cap=td.cap||{};sc[sk]=(sc[sk]||0)+tr.cap;tr._on=c;return off+c}
   return off
 }
@@ -935,9 +977,9 @@ function acceptOffer(id){const M=S.missions,o=M.offers.find(x=>x.id===id);if(!o)
   const today=S.time<Math.min(...o.times)-10;r.mission.start=S.day+(today?0:1);r.mission.end=r.mission.start+o.days-1;
   // 有閒置且車型符合的車就先自動派上去，玩家可以再調整
   const idle=S.buses.filter(b=>!busRoutes(b).length&&canRun(b,r)),needN=Math.max(1,Math.ceil(timing(r).cyc/Math.max(15,Math.min(...o.times.slice(1).map((t,i)=>t-o.times[i]).filter(x=>x>0),60))));
-  r.buses=idle.slice(0,needN).map(b=>b.id);
-  S.routes.push(r);M.active.push(rid);selR=rid;tab='sched';replan();drawStops();drawRoutes();render();save();route(r);
-  toast(`接下「${o.from[0]} → ${o.to[0]}」通勤專車，${today?'今天':'明天'}開始，${o.times.length} 個班次已排進「${r.name}」的排班表`+(r.buses.length?`，先派了 ${r.buses.length} 輛閒置車`:`。請把${o.need?BUS[o.need].n:'車輛'}拖進去`))}
+  {const st=stopById(a),c=DEPOTS.filter(d=>depBuses(d.id).some(b=>canRun(b,r))&&!depotWhy(r,d)).map(d=>({d,k:hav([d.lat,d.lng],[st.lat,st.lng])})).sort((u,v)=>u.k-v.k)[0];if(c&&c.k<20000)r.depotId=c.d.id;else autoDepot(r)}
+  S.routes.push(r);syncDepBuses();M.active.push(rid);selR=rid;tab='sched';replan();drawStops();drawRoutes();render();save();route(r);
+  toast(`接下「${o.from[0]} → ${o.to[0]}」通勤專車，${today?'今天':'明天'}開始，${o.times.length} 個班次已排進「${r.name}」的排班表`+(r.buses.length?`，從${esc(DEP[r.depotId]?.name||'')}出車（站內 ${r.buses.length} 台可用）`:`。${esc(DEP[r.depotId]?.name||'')}還沒有${o.need?BUS[o.need].n:'車'}，請到「車隊」把車移過去`))}
 function dropMission(rid,why){const r=S.routes.find(x=>x.id===rid);if(!r)return;{let back=0;S.buses.forEach(b=>{if(b.sub&&b.sub.rid===rid){back+=b.sub.amt;delete b.sub}});if(back){S.money-=back;S.today.subBack=(S.today.subBack||0)+back;setTimeout(()=>toast('任務中止，退還購車補助 '+money(back)),300)}}S.routes=S.routes.filter(x=>x!==r);S.missions.active=S.missions.active.filter(x=>x!==rid);
   S.stops=S.stops.filter(s=>S.routes.some(x=>allIds(x).includes(s.id)));T.trips=T.trips.filter(t=>t.r!==rid);if(selR===rid)selR=null}
 /* 每天結算：準點完成的班次才算錢，完成率不到八成這天不給錢、口碑下降 */
@@ -979,13 +1021,13 @@ function endDay(){
     routes:S.routes.filter(r=>mine(r)&&!r.draft).map(r=>{const d=r.td||z();return {name:r.name,color:r.color,board:d.board,lost:d.lost,rev:Math.round(d.rev),trips:plans[r.id]?.trips.length||0,miss:plans[r.id]?.miss||0}})});const st=S.stats;st.board+=t.board;st.rev+=t.rev;st.net+=net;if(!st.best||net>st.best.net)st.best={day:S.day,net};if(S.hist.length>60)S.hist.shift();
   $('modal').innerHTML=`<div class="modal"><div role="dialog" aria-labelledby="mt"><h2 id="mt">第 ${S.day} 天（週${WD[dow(S.day)]}・${isHol(S.day)?'假日':'平日'}）營運結算</h2>
    <p class="mut">載客 ${t.board.toLocaleString()} 人・流失 ${t.lost.toLocaleString()} 人・行駛 ${Math.round(t.km).toLocaleString()} 公里${t.lateN?`・誤點超過 3 分 ${t.lateN} 班（共晚 ${Math.round(t.late||0)} 分）`:''}${t.pass?`・到站超車 ${t.pass} 次`:''}${t.share?`・改搭其他路線 ${t.share} 人`:''}${t.mBoard?`・專車載送員工 ${t.mBoard} 人`:''}${t.rvBoard?`・同業載走 ${t.rvBoard} 人`:''}</p>
-   <div class="ticket"><div><span>乘客票款</span><b>${money(t.rev-ms.pay-(t.gov||0))}</b></div>${t.gov?`<div><span>政府運價補貼（公告運價 $${POSTED} 的差額）</span><b>${money(t.gov)}</b></div>`:''}${ms.pay?`<div><span>市府任務收入</span><b>${money(ms.pay)}</b></div>`:''}<div><span>燃料／電費</span><b>-${money(t.fuel)}</b></div>
+   <div class="ticket"><div><span>乘客票款</span><b>${money(t.rev-ms.pay-(t.gov||0)-(t.evb||0))}</b></div>${t.gov?`<div><span>政府運價補貼（公告運價 $${POSTED} 的差額）</span><b>${money(t.gov)}</b></div>`:''}${t.evb?`<div><span>政策加碼補貼</span><b>${money(t.evb)}</b></div>`:''}${ms.pay?`<div><span>市府任務收入</span><b>${money(ms.pay)}</b></div>`:''}<div><span>燃料／電費</span><b>-${money(t.fuel)}</b></div>
    <div><span>司機薪資 ${S.drivers} 人・共 ${hrs.toFixed(1)} 小時</span><b>-${money(wage)}</b></div><div><span>車輛保養</span><b>-${money(maint)}</b></div>
    <div><span><b>當日淨利</b></span><b class="${net<0?'bad':'good'}">${money(net)}</b></div>${lp?`<div><span>貸款還款（不計入淨利）</span><b>-${money(lp)}</b></div>`:''}${t.sub?`<div><span>今日獲得購車補助</span><b>${money(t.sub)}</b></div>`:''}</div>
    <p>乘客滿意度 ${(sat*100).toFixed(0)}%，口碑 ${old.toFixed(2)} → <b>${S.rep.toFixed(2)}</b>。${sat<.8?'很多人等不到車或擠不上車，試著縮短尖峰班距或換大車。':'服務穩定，明天會有更多人搭車。'}</p>
    ${ms.lines.length?`<p class="mut">${ms.lines.map(esc).join('<br>')}</p>`:''}
    <div class="row"><button class="btn pri" id="nextDay">開始第 ${S.day+1} 天（週${WD[dow(S.day+1)]}${isHol(S.day+1)?'・假日':''}）</button></div></div></div>`;
-  $('nextDay').onclick=()=>{$('modal').innerHTML='';S.day++;S.time=DAY0;T.lastDone={};T.trips=[];T.spd={};{const M=S.missions;const before=M.offers.length;M.offers=M.offers.filter(o=>o.expires>=S.day);if(Math.random()<.65)genOffers(1+(Math.random()<.3?1:0));if(M.offers.length>before)setTimeout(()=>toast('有新的市府委託訂單，到「任務」看看'),400)}rivalTick();setView(isHol(S.day)?'hol':'wd');S.today=z();if(isHol(S.day)!==isHol(S.day-1))setTimeout(()=>toast(isHol(S.day)?'週末到了，今天跑假日班表':'週一，今天恢復平日班表'),300);S.routes.forEach(r=>r.td=z());T.trips=[];T.q={};T.acc={};
+  $('nextDay').onclick=()=>{$('modal').innerHTML='';S.day++;S.time=DAY0;T.lastDone={};T.trips=[];T.spd={};{const M=S.missions;const before=M.offers.length;M.offers=M.offers.filter(o=>o.expires>=S.day);if(Math.random()<.65)genOffers(1+(Math.random()<.3?1:0));if(M.offers.length>before)setTimeout(()=>toast('有新的市府委託訂單，到「任務」看看'),400)}evTick();rivalTick();setView(isHol(S.day)?'hol':'wd');S.today=z();if(isHol(S.day)!==isHol(S.day-1))setTimeout(()=>toast(isHol(S.day)?'週末到了，今天跑假日班表':'週一，今天恢復平日班表'),300);S.routes.forEach(r=>r.td=z());T.trips=[];T.q={};T.acc={};
     if(S.money<0)toast('資金是負的！先別買車，調整班距減少空車行駛。');replan();paused=false;save();render()};
   save();
 }
@@ -1217,7 +1259,7 @@ function pLive(){
    <p class="mut">綠色「進站中」＝車在站上或一分鐘內到；橘色「將到站」＝三分鐘內。時間依目前誤點即時推算。點站名可以設成常用站，在地圖上也會標出來。</p>`}
 function render(){
   $('tabs').innerHTML=TABS.slice(0,-2).concat([TABS_RV],TABS.slice(-2)).map(([k,n,ic])=>`<button class="${k===tab?'on':''}" data-t="${k}" ${k===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg>${n}${k==='mission'&&S.missions?.offers.length?`<span class="badge">${S.missions.offers.length}</span>`:''}${k==='rival'&&S.rv?.offers.length?`<span class="badge">${S.rv.offers.length}</span>`:''}</button>`).join('');
-  const sc=$('panel').scrollTop;$('panel').innerHTML=({routes:pRoutes,sched:pSched,live:pLive,fleet:pFleet,mission:pMission,rival:pRival,report:pReport,help:pHelp})[tab]();
+  const sc=$('panel').scrollTop;$('panel').innerHTML=evBar()+({routes:pRoutes,sched:pSched,live:pLive,fleet:pFleet,mission:pMission,rival:pRival,report:pReport,help:pHelp})[tab]();
   $('panel').scrollTop=sc;if(tab==='sched')drawGantt();
   hud();drawRoutes();
 }
@@ -1230,7 +1272,7 @@ function hud(){$('hDay').textContent=S.day+(isHol(S.day)?' 假日':' 週'+WD[dow
   const sp=$('speed');if(!sp.children.length)sp.innerHTML=['❚❚','1×','5×','20×','60×'].map((s,i)=>`<button data-s="${i}" aria-label="${i?'速度 '+s:'暫停'}">${s}</button>`).join('');
   [...sp.children].forEach((b,i)=>b.classList.toggle('on',(paused?0:speedIdx+1)===i))}
 function rStats(r){const pl=plans[r.id],td=r.td||z();return {pl,td}}
-const openCost=r=>ROUTE_COST+allIds(r).filter(id=>stopById(id).unpaid).length*STOP_COST;
+const openCost=r=>evOn('newline')?0:ROUTE_COST+allIds(r).filter(id=>stopById(id).unpaid).length*STOP_COST;
 function stopList(r,d,ids,board){
   const editable=r.kind==='loop'||d===0||r.back,F0=fareOf(r),cutOK=d===0&&F0.type==='section',cutSet=new Set(cutOK?cutPositions(r,F0).filter(Number.isInteger):[]);
   const opt=editable&&ids.length>=4?shortest(ids,r.kind==='loop'&&d===0):null,gain=opt?pathLen(ids,r.kind==='loop'&&d===0)-pathLen(opt,r.kind==='loop'&&d===0):0;
@@ -1266,7 +1308,7 @@ function family(r){if(!r||r.mission)return [r].filter(Boolean);const base=r.pare
   return S.routes.filter(x=>mine(x)&&!x.mission&&!x.draft&&(x===base||x.parent===base.id||(rt&&rootName(x.name)===rt))).sort((a,b)=>(a===base?-1:b===base?1:a.id-b.id))}
 function famBox(r){const fam=family(r);if(fam.length<2)return '';const all=[],plans=PL();fam.forEach(x=>plans[x.id].trips.forEach(t=>all.push({x,t})));all.sort((a,b)=>a.t.t-b.t.t);
   const tag=x=>x.name;const per=PER.map(p=>{const cs=fam.map(x=>plans[x.id].trips.filter(t=>t.t>=p[0]&&t.t<p[1]).length),tot=cs.reduce((a,b)=>a+b,0);return {p,cs,tot}});
-  return `<details class="card" open style="margin:8px 0"><summary><b>合併排班表</b>：${fam.map(x=>esc(x.name)).join('＋')}（共用路段一起看）</summary>
+  return `<details class="card" style="margin:6px 0"><summary><b>合併排班表</b>：${fam.map(x=>esc(x.name)).join('＋')}（共用路段一起看）</summary>
    <table style="margin-top:6px"><thead><tr><th>時段</th>${fam.map(x=>`<th class="n">${esc(x.name)}</th>`).join('')}<th class="n">合計</th><th class="n">共用路段班距</th></tr></thead><tbody>
    ${per.map(({p,cs,tot})=>`<tr><td>${p[2]}</td>${cs.map(c=>`<td class="n">${c}</td>`).join('')}<td class="n"><b>${tot}</b></td><td class="n">${tot?Math.round((p[1]-p[0])/tot)+' 分':'—'}</td></tr>`).join('')}</tbody></table>
    <p class="mut" style="margin:8px 0 4px">全部發車時刻（依時間排，點一下跳到那條路線${fam.some(x=>x.mode==='fixed')?'；固定班次的可以直接改時間':''}）</p>
@@ -1278,41 +1320,46 @@ function pSched(){
   if(!live.some(r=>r.id===selR))selR=live[0].id;
   const r=S.routes.find(x=>x.id===selR),P=PL(),pl=P[r.id],fx=r.mode==='fixed',vh=S.sv==='hol',today=isHol(S.day);
   const cnt=p=>pl.trips.filter(t=>t.t>=p[0]&&t.t<p[1]).length;
+  const dp=depotOf(r),me=pl.trips.filter(t=>t.b>0).length,po=pl.trips.filter(t=>t.b<0).length,hasPin=Object.keys(r.pins||{}).length,hasAdj=!fx&&adjN(r);
   return `<h2>排班表</h2><div class="rbar sticky" role="group" aria-label="選擇路線">${live.map(x=>`<button class="${x.id===r.id?'on':''}" data-rs="${x.id}" style="--c:${x.color}"><i></i>${esc(x.name)}</button>`).join('')}</div>
-    <p class="mut">一趟來回約 ${Math.round(pl.tm.cyc)} 分，尖峰約 ${Math.round(tripLen(pl.tm,450))} 分（含兩端繞行回頭 ${(pl.tm.dirs.reduce((a,x)=>a+(x.turn?x.turn.len:0),0)/1000).toFixed(1)} 公里、端點休息 ${LAYOVER} 分×2、紅綠燈與停站預估）</p>
-    <details class="card" style="margin:6px 0"><summary><b>行車參數</b>（影響所有路線）</summary>
-     <div class="row" style="margin-top:6px"><span>停站上下車每人</span><div class="step"><button class="btn" data-dws="-1" aria-label="減少秒數">−</button><input type="number" min="3" max="30" value="${dwellSec()}" id="dwin" aria-label="每人上下車秒數"><button class="btn" data-dws="1" aria-label="增加秒數">＋</button></div><span>秒</span></div>
-     <p class="mut" style="margin:6px 0 0">・停靠站：有人上下車才停，每人 ${dwellSec()} 秒（前門上車、後門下車同時進行，以人多的一邊計）；沒人就過站不停。<br>・紅綠燈：約每 ${LIGHT_GAP*1000} 公尺一個路口，一半機率遇紅燈，等 ${LIGHT_MIN}–${LIGHT_MAX} 秒隨機。<br>・尖峰（07–09、17–19）：每班行車時間隨機多 10–30%，排班時以 +20% 估。<br>・巡航速度 ${CRUISE} km/h，每一站到下一站都重新隨機抽車速 ×0.8–1.2。<br>・快車會追上前車（串車）：路上不能超車，只能跟在後面；到站時如果後車不用停靠（沒人上下車），就可以超越前車，要停靠的話得排在前車後面等它開走。<br>・車子誤點時，同一台車的下一班會等它回來才發車。</p></details>
-   <h3>平日／假日班表</h3><div class="seg" role="group" aria-label="班表日別"><button class="${vh?'':'on'}" data-sv="wd">平日班表（週一～五）</button><button class="${vh?'on':''}" data-sv="hol">假日班表（週六、日）</button></div>
-   <p class="mut" style="margin:4px 0">今天是第 ${S.day} 天・週${WD[dow(S.day)]}（${today?'假日':'平日'}），跑的是${today?'假日':'平日'}班表。${vh!==today?'<b>你正在編輯'+(vh?'假日':'平日')+'班表</b>，下面的班次、需車和運用圖是試排結果，到'+(vh?'週六':'週一')+'才會生效。':''}假日沒有通勤尖峰，人潮集中在白天到傍晚、也不塞車；市府專車假日停駛。</p>
+   <div class="kv"><div><small>全日班次</small><b>${pl.trips.length}${r.pool?`<small class="mut">（你 ${me}・${esc(COS[r.pool.co].short)} ${po}）</small>`:''}</b></div><div><small>缺班</small><b class="${pl.miss?'bad':'good'}">${pl.miss}</b></div>
+    <div><small>${esc(dp?.name||'未選調度站')}</small><b>${r.buses.length} 台</b></div><div><small>一趟來回</small><b>${Math.round(pl.tm.cyc)} 分</b></div></div>
+   ${pl.miss&&dp?`<div class="row" style="margin:4px 0"><span class="mut">站內車不夠時可以向別的調度站借車，開完那班會空車開回去。</span><button class="btn pri" data-borrow="${r.id}">缺班自動跨站借車</button></div>`:''}
+   <div class="row" style="margin:8px 0 4px;gap:10px"><div class="seg" role="group" aria-label="班表日別"><button class="${vh?'':'on'}" data-sv="wd">平日</button><button class="${vh?'on':''}" data-sv="hol">假日</button></div>
+    <div class="seg" role="group" aria-label="排點方式"><button class="${fx?'':'on'}" data-mode="hw">班距排法</button><button class="${fx?'on':''}" data-mode="fixed">固定班次</button></div></div>
+   ${vh!==today?`<p class="mut" style="margin:2px 0">今天是${today?'假日':'平日'}，這是${vh?'假日':'平日'}班表的試排，${vh?'週六':'週一'}才生效。</p>`:''}
+   ${r.mission?`<p class="mut" style="margin:2px 0">市府專車：${r.mission.times.map(hm).join('、')}（${S.day<r.mission.start?'明天開始':'第 '+(S.day-r.mission.start+1)+' / '+r.mission.days+' 天'}，假日停駛）</p>`:''}
+   ${fx?`<div class="row"><input id="tin" inputmode="numeric" placeholder="加班次：06:00 06:20 0645" style="flex:1;min-width:10em" aria-label="發車時刻"><button class="btn pri" id="tadd">加入</button><button class="btn" id="tfrom">用班距產生</button><button class="btn warn" id="tclr">清除</button></div>`:''}
+   <table style="margin-top:6px"><thead><tr><th>時段</th>${fx?'<th class="n">班次</th><th class="n">平均班距</th>':'<th>班距（分，0＝停駛）</th>'}<th class="n">需車／站內</th></tr></thead><tbody>
+    ${PER.map((p,i)=>{const c=cnt(p);return `<tr><td>${p[2]}</td>${fx?`<td class="n">${c}</td><td class="n">${c?Math.round((p[1]-p[0])/c)+' 分':'—'}</td>`:`<td><div class="step"><button class="btn" data-hws="${i}:-1" aria-label="班距減少">−</button><input type="number" min="0" max="120" value="${r.hw[i]}" data-hwin="${i}" aria-label="${p[2]} 班距"><button class="btn" data-hws="${i}:1" aria-label="班距增加">＋</button></div></td>`}<td class="n ${pl.need[i]>r.buses.length?'bad':''}">${pl.need[i]}／${r.buses.length}</td></tr>`}).join('')}</tbody></table>
+   <h3>發車時刻 <small class="mut">點一班可改時間、指定或借調車輛</small></h3>
+   ${hasPin||hasAdj?`<p class="mut" style="margin:2px 0">${hasPin?'📌 指定車輛 ':''}${hasAdj?`✎ 微調過 ${adjN(r)} 班 <button class="btn" data-arall="1">全部恢復</button>`:''}</p>`:''}
+   ${r._pv?`<div class="deps">${r._pv.map(t=>`<span class="done" title="明天開始">${hm(t)}</span>`).join('')}</div>`:''}${poolLegend(r,pl)}<div class="deps">${pl.trips.map(x=>`<button class="${x.b==null?'miss':x.t<S.time?'done':''}${x.b<0?' jv':''}${window.tSel===x.t?' on':''}" ${x.b<0?`style="--pc:${COS[x.co]?.color}"`:''} title="${x.b==null?esc(x.why):esc(x.b<0?COS[x.co]?.name+'聯營車':busById(x.b)?.no||'')+(x.brw?'・借自'+esc(x.brw):'')}" data-tsel="${x.t}" aria-label="${hm(x.t)} 這一班">${hm(x.t)}${x.b<0?`<small class="pt">${esc(COS[x.co]?.short||'')}</small>`:''}${x.brw?'<small>↔</small>':''}${(r.pins||{})[x.t]?'<small>📌</small>':''}${!fx&&origOf(r,x.t)!==x.t?'<small>✎</small>':''}</button>`).join('')}</div>
+   ${window.tSel!=null&&pl.trips.some(q=>q.t===window.tSel)?tripPanel(r,P,window.tSel,true):''}
+   <details class="card" open style="margin:10px 0"><summary><b>車輛運用圖</b> <small class="mut">粗體＝${esc(dp?.name||'本站')}的車・彩色＝本路線・灰＝別條・淡灰＝空車・綠＝閒置車數</small></summary><div class="fig"><svg id="gantt" role="img" aria-label="每輛車一天的班次時間"></svg></div></details>
    ${famBox(r)}
-   <h3>排點方式</h3><div class="seg" role="group" aria-label="排點方式"><button class="${fx?'':'on'}" data-mode="hw">班距排法</button><button class="${fx?'on':''}" data-mode="fixed">固定班次</button></div>
-   ${fx?`<p class="mut">自己輸入每一班的發車時刻（05:00–23:50），可一次貼上多個，用空白或逗號分開，例如 06:00 06:20 0645。</p>
-     <div class="row"><input id="tin" inputmode="numeric" placeholder="06:00 06:20 06:45" style="flex:1;min-width:10em" aria-label="發車時刻"><button class="btn pri" id="tadd">加入</button></div>
-     <div class="row" style="margin-top:8px"><button class="btn" id="tfrom">用班距排法產生</button><button class="btn warn" id="tclr">全部清除</button><span class="mut">共 ${r.times.length} 班</span></div>
-     <table style="margin-top:8px"><thead><tr><th>時段</th><th class="n">班次</th><th class="n">平均班距</th><th class="n">需車</th></tr></thead><tbody>
-     ${PER.map((p,i)=>{const c=cnt(p);return `<tr><td>${p[2]}</td><td class="n">${c}</td><td class="n">${c?Math.round((p[1]-p[0])/c)+' 分':'—'}</td><td class="n ${pl.need[i]>r.buses.length?'bad':''}">${pl.need[i]} 輛</td></tr>`}).join('')}</tbody></table>`
-   :`<p class="mut">每個時段幾分鐘發一班，填 0 代表停駛。</p><table><thead><tr><th>時段</th><th>班距（分）</th><th class="n">需車</th></tr></thead><tbody>
-     ${PER.map((p,i)=>`<tr><td>${p[2]}</td><td><div class="step"><button class="btn" data-hws="${i}:-1" aria-label="班距減少">−</button><input type="number" min="0" max="120" value="${r.hw[i]}" data-hwin="${i}" aria-label="${p[2]} 班距"><button class="btn" data-hws="${i}:1" aria-label="班距增加">＋</button></div></td>
-     <td class="n ${pl.need[i]>r.buses.length?'bad':''}">${pl.need[i]} 輛</td></tr>`).join('')}</tbody></table>`}
-   ${pDispatch(r)}
-   <div class="kv"><div><small>全日班次</small><b>${pl.trips.length}${r.pool?`<small class="mut">（你 ${pl.trips.filter(t=>t.b>0).length}・${esc(COS[r.pool.co].short)} ${pl.trips.filter(t=>t.b<0).length}）</small>`:''}</b></div><div><small>缺班</small><b class="${pl.miss?'bad':'good'}">${pl.miss}</b></div><div><small>全日里程</small><b>${Math.round((pl.trips.length-pl.miss)*pl.tm.km)} km</b></div></div>
-   <h3>車輛運用圖（全部車輛）</h3><p class="mut" style="margin:2px 0">上面粗體是這條路線的班底，線下是其他車；彩色＝這條路線的班次、灰色＝跑別條路線、淡灰＝空車行駛。綠色「閒置車」是每 15 分鐘有幾台車完全沒事，數字越大越有空間加班次（滑過可看時段）。</p><div class="fig"><svg id="gantt" role="img" aria-label="每輛車一天的班次時間"></svg></div>
-   ${r.mission?`<div class="card" style="border-left:4px solid ${MCOL}"><b>市府任務班表</b>（${S.day<r.mission.start?'明天開始':'第 '+(S.day-r.mission.start+1)+' / '+r.mission.days+' 天'}）<p class="mut" style="margin:4px 0">委託單位指定的 ${r.mission.times.length} 班已自動排好：${r.mission.times.map(hm).join('、')}。只要在上面「調度車輛」把車放進來就會發車。${S.day<r.mission.start?'今天的第一班已經來不及，從明天開始跑，今天不會發車。':''}</p></div>`:''}
-   <h3>${vh?'假日':'平日'}發車時刻（紅色＝缺班；點一下看可派的車、改時間或刪除，📌＝你指定的車${fx?'':'，✎＝微調過'}）</h3>${!fx&&adjN(r)?`<p class="mut" style="margin:2px 0">班距排法之外微調了 ${adjN(r)} 班 <button class="btn" data-arall="1">恢復班距排法的時刻</button></p>`:''}${r._pv?`<div class="deps">${r._pv.map(t=>`<span class="done" title="明天開始">${hm(t)}</span>`).join('')}</div><p class="mut">（灰色＝明天開始的班次）</p>`:''}${poolLegend(r,pl)}<div class="deps">${pl.trips.map(x=>`<button class="${x.b==null?'miss':x.t<S.time?'done':''}${x.b<0?' jv':''}${window.tSel===x.t?' on':''}" ${x.b<0?`style="--pc:${COS[x.co]?.color}"`:''} title="${x.b==null?esc(x.why):esc(x.b<0?COS[x.co]?.name+'聯營車':busById(x.b)?.no||'')+(x.d!=null?'・司機 '+(x.d+1)+' 號':'')}${(r.pins||{})[x.t]?'・你指定的車':''}" data-tsel="${x.t}" aria-label="${hm(x.t)} 這一班${x.b<0?'（'+esc(COS[x.co]?.name||'')+'發車）':''}">${hm(x.t)}${x.b<0?`<small class="pt">${esc(COS[x.co]?.short||'')}</small>`:''}${(r.pins||{})[x.t]?'<small>📌</small>':''}${!fx&&origOf(r,x.t)!==x.t?'<small>✎</small>':''}</button>`).join('')}</div>
-   ${window.tSel!=null&&pl.trips.some(q=>q.t===window.tSel)?tripPanel(r,P,window.tSel,true):'<p class="mut">點任一班次，可以看那個時間哪些車能派、直接指定要派哪一台。</p>'}`;
+   <details class="card" style="margin:6px 0"><summary><b>允許車型</b> <small class="mut">${r.allow.map(k=>BUS[k]?.n).join('、')}</small></summary><div class="seg multi" role="group" aria-label="允許車型" style="margin-top:6px">${Object.entries(BUS).map(([k,b])=>`<button class="${r.allow.includes(k)?'on':''}" data-allow="${k}" aria-pressed="${r.allow.includes(k)}">${b.n}</button>`).join('')}</div><p class="mut" style="margin:4px 0 0">車輛停在調度站，要換站到「車隊」改。</p></details>
+   <details class="card" style="margin:6px 0"><summary><b>行車參數</b>（所有路線）</summary>
+     <div class="row" style="margin-top:6px"><span>停站上下車每人</span><div class="step"><button class="btn" data-dws="-1" aria-label="減少秒數">−</button><input type="number" min="3" max="30" value="${dwellSec()}" id="dwin" aria-label="每人上下車秒數"><button class="btn" data-dws="1" aria-label="增加秒數">＋</button></div><span>秒</span></div>
+     <p class="mut" style="margin:6px 0 0">紅綠燈約每 ${LIGHT_GAP*1000} 公尺一個、等 ${LIGHT_MIN}–${LIGHT_MAX} 秒；平日尖峰行車多 10–30%；每站車速隨機 ×0.8–1.2，會串車；誤點時同一台車下一班等它回來才發。</p></details>`;
 }
 /* 某一班發車時，每台車在做什麼：正在跑別的班、空車趕不趕得上、車型合不合 */
 function busAt(P,b,r,t,end){const st=ptStart(r),mine0=[];for(const rr of S.routes){const p=P[rr.id];if(!p)continue;for(const x of p.trips)if(x.b===b.id)mine0.push({rr,x})}
   mine0.sort((u,v)=>u.x.t-v.x.t);const cur=mine0.find(o=>o.rr.id===r.id&&o.x.t===t);if(cur)return {k:0,txt:'目前派這台'};
   if(!canRun(b,r))return {k:4,txt:'車型不符（'+esc(r.name)+'不允許'+BUS[b.type].n+'）'};
   const busy=mine0.find(o=>o.x.t-(o.x.pre||0)<=t&&t<o.x.end+(o.x.post||0));if(busy)return {k:3,txt:'正在跑 '+esc(busy.rr.name)+' '+hm(busy.x.t)+' 班，'+hm(busy.x.end)+' 才收班'};
-  const prev=mine0.filter(o=>o.x.end<=t).at(-1),from=prev?ptEnd(prev.rr):depotOf(r),dh=dhMin(from,st),ready=prev?prev.x.end+dh:null;
-  if(ready!=null&&ready>t)return {k:2,txt:'空車從 '+esc(prev.rr.name)+' 終點過來要 '+dh+' 分，'+hm(ready)+' 才到'};
+  const hd=DEP[b.depot],brw=hd!==depotOf(r),prev=mine0.filter(o=>o.x.end<=t).at(-1),atDep=!prev||prev.x.brw||prev.x.post,from=atDep?hd:ptEnd(prev.rr),dh=dhMin(from,st),ready=prev?prev.x.end+(atDep?prev.x.post||0:0)+dh:null;
+  if(ready!=null&&ready>t)return {k:2,txt:(atDep?'從 '+esc(hd?.name||'')+' ':'從 '+esc(prev.rr.name)+' 終點')+'空車過來要 '+dh+' 分，'+hm(ready)+' 才到'};
   const next=mine0.find(o=>o.x.t>t);let warn='';if(next){const back=dhMin(ptEnd(r),ptStart(next.rr));if(end+back>next.x.t-(next.x.pre||0))warn='・會趕不上後面的 '+next.rr.name+' '+hm(next.x.t)+' 班（那班會改派別台）'}
-  return {k:warn?1.5:1,txt:'可以派'+(prev?'・從上一班終點空車 '+dh+' 分':'・從'+esc(depotOf(r)?.name||'調度站')+'出車 '+dh+' 分')+warn}}
+  return {k:(warn?1.5:1)+(brw?.2:0),txt:(brw?'<b>跨站借調</b>・從 '+esc(hd?.name||'')+' 空車 '+dh+' 分，開完回原調度站':'可以派'+(atDep?'・從'+esc(hd?.name||'調度站')+'出車 '+dh+' 分':'・從上一班終點空車 '+dh+' 分'))+warn}}
 function poolLegend(r,pl){if(!r.pool)return '';const co=COS[r.pool.co],po=pl.trips.filter(t=>t.b<0).length,me=pl.trips.filter(t=>t.b>0).length;
   return `<p class="pleg"><span class="me">你的車 ${me} 班</span><span class="po" style="--pc:${co.color}">${esc(co.name)} ${po} 班</span>${pl.miss?`<span class="ms">缺班 ${pl.miss}</span>`:''}<br><small class="mut">和 ${esc(co.name)} 聯營中：外框虛線、標「${esc(co.short)}」的是對方發的車，票錢歸對方；其他是你要派車、派司機的班次。</small></p>`}
+function autoBorrow(r){let n=0;const skip=new Set(),st=ptStart(r);
+  for(let k=0;k<60;k++){const x=PL()[r.id].trips.find(q=>q.b==null&&q.t>=S.time&&!skip.has(q.t)&&!(r.pins||{})[q.t]);if(!x)break;
+    const c=S.buses.filter(b=>b.depot!==r.depotId).map(b=>({b,a:busAt(PL(),b,r,x.t,x.end)})).filter(o=>Math.abs(o.a.k-1.2)<1e-9).sort((u,v)=>dhMin(DEP[u.b.depot],st)-dhMin(DEP[v.b.depot],st))[0];
+    if(!c){skip.add(x.t);continue}const om=()=>{const P=PL();return S.routes.reduce((a,o)=>a+(o.id===r.id||!P[o.id]?0:P[o.id].miss),0)},m0=om();r.pins=r.pins||{};r.pins[x.t]=c.b.id;replan();
+    if(PL()[r.id].trips.find(q=>q.t===x.t)?.b!==c.b.id||om()>m0){delete r.pins[x.t];replan();skip.add(x.t);continue}n++}
+  return n}
 function tripPanel(r,P,t,fx){const x=P[r.id].trips.find(q=>q.t===t),pin=(r.pins||{})[t],rows=S.buses.map(b=>({b,a:busAt(P,b,r,t,x.end)})).sort((u,v)=>u.a.k-v.a.k||u.b.id-v.b.id);
   const cur=x.b==null?'<b class="bad">缺班</b>：'+esc(x.why):x.b<0?'<b>這班由 '+esc(COS[x.co]?.name||'')+' 發車</b>（聯營，對方出車和司機，你不用派）':'<b>'+esc(busById(x.b)?.no||'')+'</b>'+(x.d!=null?'・司機 '+(x.d+1)+' 號':'');
   const ok=rows.filter(o=>o.a.k<2).length-(x.b>0?1:0);
@@ -1322,7 +1369,7 @@ function tripPanel(r,P,t,fx){const x=P[r.id].trips.find(q=>q.t===t),pin=(r.pins|
    <h3 style="margin-top:8px">這個時間可以派的車（${Math.max(0,ok)} 台）</h3>
    <table class="avail"><tbody>${rows.map(({b,a})=>`<tr class="k${String(a.k).replace('.','_')}"><td style="white-space:nowrap"><b>${esc(b.no)}</b><br><small class="mut">${SP(b).cap} 人</small></td><td>${a.txt}</td><td class="n">${a.k===0?(pin===b.id?`<button class="btn" data-tpin="${t}:0">改回自動</button>`:''):a.k<3?`<button class="btn ${a.k===1?'pri':''}" data-tpin="${t}:${b.id}">派這台</button>`:''}</td></tr>`).join('')}</tbody></table>
    ${pin&&x.b!==pin?`<button class="btn" data-tpin="${t}:0">取消指定，改回自動</button>`:''}
-   <p class="mut" style="margin:6px 0 0">指定的車不必先拖進這條路線；排班會先保留指定的車給這一班，其他班次再自動從「${esc(r.name)}的車輛」裡挑。司機一樣自動排。</p></div>`}
+   <p class="mut" style="margin:6px 0 0">沒指定的班次會自動用「${esc(depotOf(r)?.name||'調度站')}」的車；借別站的車開完這班會空車開回原調度站。</p></div>`}
 function busChip(b,r,inZone){const rs=busRoutes(b),ok=canRun(b,r),dis=!inZone&&!ok;
   return `<button class="bus ${dis?'dis':''} t-${b.type}" ${dis?'disabled aria-disabled="true" title="'+esc(r.name)+'不允許'+BUS[b.type].n+'"':'draggable="true"'} data-bus="${b.id}" data-in="${inZone?1:0}" aria-label="${esc(b.no)} ${BUS[b.type].n}${inZone?'，點一下移出':''}">
     <b>${esc(b.no)}</b><small>${esc(SP(b).model?SP(b).brand:CLS[b.type].n.slice(0,2))} ${SP(b).cap}人</small><span class="dots">${rs.map(x=>`<i style="background:${x.color}" title="${esc(x.name)}"></i>`).join('')}</span>${inZone?'<span class="rm">✕</span>':''}</button>`}
@@ -1334,12 +1381,12 @@ function pDispatch(r){
    <div class="pool"><div class="zh">車輛池</div>${pool.map(b=>busChip(b,r,false)).join('')||'<span class="mut">所有車都已調度到這條路線，可到「車隊」買車</span>'}</div>`}
 function drawGantt(){
   const s=$('gantt');if(!s)return;const plans=PL(),r=S.routes.find(x=>x.id===selR),pl=plans[r.id];
-  const own=r.buses.map(busById).filter(Boolean),rows=own.concat(S.buses.filter(b=>!r.buses.includes(b.id))).concat(r.pool?Array.from({length:r.pool.n},(_,k)=>({id:-(r.id*10+k+1),no:COS[r.pool.co].short+(k+1),co:r.pool.co})):[]),miss=pl.trips.filter(t=>t.b==null);
+  const own=S.buses.filter(b=>b.depot===r.depotId),rows=own.concat(S.buses.filter(b=>b.depot!==r.depotId)).concat(r.pool?Array.from({length:r.pool.n},(_,k)=>({id:-(r.id*10+k+1),no:COS[r.pool.co].short+(k+1),co:r.pool.co})):[]),miss=pl.trips.filter(t=>t.b==null);
   const span=b=>{const o=[];for(const rr of S.routes){const p=plans[rr.id];if(p)for(const t of p.trips)if(t.b===b.id)o.push([t.t-(t.pre||0),t.end+(t.post||0)])}return o},SP15=S.buses.map(span),
     idle=[];for(let t=DAY0;t<DAYEND;t+=15)idle.push(SP15.filter(o=>!o.some(([a,e])=>a<t+15&&e>t)).length);
   const draw=()=>{const W=s.clientWidth,H=s.clientHeight,lm=56,n=rows.length+2,rh=Math.min(26,(H-22)/n),x=t=>lm+(t-DAY0)/(DAYEND-DAY0)*(W-lm-6);
     let h='';for(let t=360;t<=1440;t+=(W<520?180:120)){h+=`<line x1="${x(t)}" x2="${x(t)}" y1="0" y2="${H-18}" stroke="var(--line)"/><text x="${x(t)}" y="${H-4}" text-anchor="middle">${hm(t)}</text>`}
-    rows.forEach((b,i)=>{const y=i*rh+2,mine1=r.buses.includes(b.id);if(i===own.length&&own.length)h+=`<line x1="0" x2="${W}" y1="${y-1}" y2="${y-1}" stroke="var(--ink)" stroke-opacity=".3"/>`;
+    rows.forEach((b,i)=>{const y=i*rh+2,mine1=b.depot===r.depotId;if(i===own.length&&own.length)h+=`<line x1="0" x2="${W}" y1="${y-1}" y2="${y-1}" stroke="var(--ink)" stroke-opacity=".3"/>`;
       h+=`<text x="2" y="${y+rh*.65}" style="${b.co?`fill:${COS[b.co].color};font-weight:700`:mine1?'font-weight:700':'fill:var(--mut)'}">${esc(b.no)}</text>`;
       for(const rr of S.routes)for(const t of plans[rr.id].trips)if(t.b===b.id)h+=(t.pre?`<rect x="${x(t.t-t.pre)}" y="${y+3}" width="${Math.max(1,x(t.t)-x(t.t-t.pre))}" height="${rh-11}" fill="var(--mut)" opacity=".35"><title>空車${t.preFrom==='上一班終點'?'調度':'出車'} ${t.pre} 分（從${esc(t.preFrom)}開到${esc(rr.name)}起站）</title></rect>`:'')+(t.post?`<rect x="${x(t.end)}" y="${y+3}" width="${Math.max(1,x(t.end+t.post)-x(t.end))}" height="${rh-11}" fill="var(--mut)" opacity=".35"><title>空車回調度站 ${t.post} 分</title></rect>`:'')+`<rect x="${x(t.t)}" y="${y}" width="${Math.max(1.5,x(t.end)-x(t.t)-1)}" height="${rh-5}" rx="2" fill="${b.co?COS[b.co].color:rr.id===r.id?rr.color:'var(--mut)'}" opacity="${rr.id===r.id?.9:.45}"><title>${esc(rr.name)} ${hm(t.t)}–${hm(t.end)}・司機 ${t.d+1} 號${t.pre?'・發車前空車 '+t.pre+' 分':''}</title></rect>`});
     {const y=rows.length*rh+2,mx=Math.max(1,S.buses.length);h+=`<text x="2" y="${y+rh*.65}" style="fill:#2f7d4f;font-weight:700">閒置車</text>`;
@@ -1358,10 +1405,10 @@ function pFleet(){
     <p class="mut" style="margin:8px 0 0">🏛 政府購車補助：接下「科學／科技／產業園區」或高需求路廊的市府通勤專車，就能用補助價買車（補助 40–50%）。${subR.length?'目前可用：'+subR.map(r=>esc(r.name)+' 剩 '+(r.mission.sub.n-(r.mission.subUsed||0))+' 台').join('、'):'目前沒有可用的補助，到「任務」找有 🏛 標記的訂單。'}</p></div>`;
   return `<h2>車隊與司機</h2>${fin}<h3>買車</h3><div class="seg" role="group" aria-label="車種篩選" style="flex-wrap:wrap">${['all',...ALLC].map(k=>`<button class="${(window.shopC||'all')===k?'on':''}" data-shopc="${k}">${k==='all'?'全部':CLS[k].n}</button>`).join('')}</div>
    <p class="mut" style="margin:6px 0">車款依維基百科整理的台灣公車型號；年份是該型號的生產或在台組裝年份。</p>
-   <div class="buy">${MODELS.filter(m=>(window.shopC||'all')==='all'||m.cls===window.shopC).map(m=>`<div class="card"><b>${esc(m.brand)} ${esc(m.model)}</b><p class="mut" style="margin:2px 0 8px">${CLS[m.cls].n}・${esc(m.years)}・載客 ${m.cap} 人・${m.cls==='ev'?'電費':'油費'} $${m.km}/km・保養 $${m.maint}/日<br>${esc(m.note)}</p><div class="row" style="gap:6px;grid-column:2"><button class="btn pri" data-buy="${m.id}">買 ${money(m.price)}</button>${subR.filter(r=>r.allow.includes(m.cls)).map(r=>`<button class="btn" data-sbuy="${m.id}:${r.id}" title="派到${esc(r.name)}">用補助買 ${money(m.price-Math.round(m.price*r.mission.sub.pct))}（${esc(r.name)}）</button>`).join('')}</div></div>`).join('')}</div>
-   <h3>我的車輛（${S.buses.length} 輛）</h3><div class="scroll"><table><thead><tr><th>車號</th><th>車型</th><th>調度路線</th><th class="n">今日班次</th><th></th></tr></thead><tbody>
-   ${S.buses.map(b=>{const rs=busRoutes(b),n=S.routes.reduce((a,r)=>a+plans[r.id].trips.filter(t=>t.b===b.id).length,0);return `<tr><td><b>${esc(b.no)}</b></td><td>${esc(SP(b).n)}<br><small class="mut">${b.model?CLS[b.type].n+'・'+SP(b).years+'・':'舊款・'}${SP(b).cap} 人</small></td><td>${rs.map(r=>`<span class="chip" style="background:${r.color}">${esc(r.name)}</span>`).join(' ')||'<span class="mut">閒置</span>'}</td><td class="n">${n}</td>
-     <td class="n">${rs.length?'':`<button class="btn" data-sell="${b.id}">賣 ${money(SP(b).price*.6)}</button>`}</td></tr>`}).join('')}</tbody></table></div>
+   <div class="buy">${MODELS.filter(m=>(window.shopC||'all')==='all'||m.cls===window.shopC).map(m=>`<div class="card"><b>${esc(m.brand)} ${esc(m.model)}</b><p class="mut" style="margin:2px 0 8px">${CLS[m.cls].n}・${esc(m.years)}・載客 ${m.cap} 人・${m.cls==='ev'?'電費':'油費'} $${m.km}/km・保養 $${m.maint}/日<br>${esc(m.note)}</p><div class="row" style="gap:6px;grid-column:2"><button class="btn pri" data-buy="${m.id}">${evPrice(m)<1?`<s>${money(m.price)}</s> `:''}買 ${money(Math.round(m.price*evPrice(m)))}</button>${subR.filter(r=>r.allow.includes(m.cls)).map(r=>`<button class="btn" data-sbuy="${m.id}:${r.id}" title="派到${esc(r.name)}">用補助買 ${money(m.price-Math.round(m.price*r.mission.sub.pct))}（${esc(r.name)}）</button>`).join('')}</div></div>`).join('')}</div>
+   <div class="row" style="margin:6px 0"><span>新車停放在</span><select id="newDep" aria-label="新車停放調度站">${depOpts(defDep())}</select></div><h3>我的車輛（${S.buses.length} 輛）</h3><div class="scroll"><table><thead><tr><th>車號</th><th>車型</th><th>停放調度站</th><th>使用路線</th><th class="n">今日班次</th><th></th></tr></thead><tbody>
+   ${S.buses.map(b=>{const rs=busRoutes(b),n=S.routes.reduce((a,r)=>a+plans[r.id].trips.filter(t=>t.b===b.id).length,0);return `<tr><td><b>${esc(b.no)}</b></td><td>${esc(SP(b).n)}<br><small class="mut">${b.model?CLS[b.type].n+'・'+SP(b).years+'・':'舊款・'}${SP(b).cap} 人</small></td><td><select data-bdep="${b.id}" aria-label="${esc(b.no)} 停放調度站">${depOpts(b.depot)}</select></td><td>${rs.map(r=>`<span class="chip" style="background:${r.color}">${esc(r.name)}</span>`).join(' ')||'<span class="mut">閒置</span>'}</td><td class="n">${n}</td>
+     <td class="n">${b.sub?'':`<button class="btn" data-sell="${b.id}">賣 ${money(SP(b).price*.6)}</button>`}</td></tr>`}).join('')}</tbody></table></div>
    <h3>司機</h3><div class="kv"><div><small>在職</small><b>${S.drivers} 人</b></div><div><small>今日有排班</small><b>${busy} 人</b></div><div><small>因司機缺班</small><b class="${missD?'bad':'good'}">${missD} 班</b></div><div><small>今日薪資</small><b>${money(wages())}</b></div></div>
    <div class="row"><button class="btn pri" id="hire">招募司機 ${money(HIRE)}</button><button class="btn" id="fire">資遣 1 人</button></div>
    <p class="mut" style="margin-top:8px">工時算法：每個班次發車前 ${PRE} 分到收班後 ${POST} 分都算工時，班次之間更長的休息不算。每人每天最多 ${DMAX/60} 小時，時薪 $${WAGE_H}，超過 8 小時加成 ${OT} 倍，保底 ${DMIN/60} 小時。</p>
@@ -1399,8 +1446,8 @@ function pHistory(){const H=S.hist.slice().reverse();if(!H.length)return '<h3>�
 function pHelp(){return `<h2>怎麼玩</h2>
   <p><b>1. 規劃路線。</b>在「路線」按「規劃新路線」，點地圖設站。地圖放大後會出現藍色的真實公車站（資料來自 OpenStreetMap），設在現有站牌免設站費，站名沿用真實站名，點站名可改。路線分「來回線」和「循環線」；來回線每設一站都會跳出選單，讓你決定這一站要「雙邊設站」（回程自動設在馬路對面的同名站牌）、只設去程或只設回程，每站可以不同。新站會自動插在多繞最少路的位置，中途補站不用一格一格調；站點清單可以拖拉 ⠿ 調整順序，也可以按「自動排成最短路線」（起點和終點不變）。規劃階段免費，游標旁會即時顯示在那裡設站的預估上車人數，路線卡片也會算出每日乘客、尖峰最擠路段和建議班距。覺得划算再按「確認開通」付費。</p>
   <p><b>2. 排點。</b>「排班」有兩種方式：<b>班距排法</b>是每個時段設定幾分鐘一班；<b>固定班次</b>是自己輸入每一班的發車時刻。系統會算出一趟來回要多久、每時段需要幾輛車，並畫出車輛運用圖；車或司機不夠，那些班次就會缺班。</p>
-  <p><b>3. 營運賺錢。</b>乘客在站牌等車，上車付票價。每條路線可以在路線卡片設定票價：一段票、分段票（2–5 段，跨段要多付）或里程計費。乘客心中有合理票價（8 公里內約 $15，更遠每公里多約 $1.5）：收得比合理貴，搭車的人會明顯變少；便宜一點會吸引更多人。長路線用分段票或里程計費，比較能從長途乘客多收一點。等超過 ${PATIENCE} 分鐘或擠不上車就會離開，口碑下降、明天人變少；服務好口碑上升，人越來越多。</p>
-  <p><b>4. 調度車輛。</b>在「排班」點任一班次，會列出所有車在那個時間的狀況：可以派、正在跑哪一班、空車趕不上或車型不符，直接按「派這台」就指定給那一班（📌），系統會先保留它。其餘班次照下面的方式自動排。每台車都有車號。在「排班」把車號拖進路線就完成調度，一條路線可以混用不同車型，同一台車也能同時調度到多條路線，系統會自動接續班次。路線可設定允許的車型，不符合的車會反灰。</p><p><b>5. 司機工時。</b>每個班次發車前 30 分到收班後 30 分算工時，中間更長的休息不算；每人每天最多 10 小時，超過 8 小時算加班。</p><p><b>區間車與路線圖。</b>「報表」的區間人流分析會畫出每個路段的載客人次，標出最擠的區間；需求集中在一段時，可以按「開區間車」，選起訖站建立一條共用站牌的區間路線，車輛只在那段來回跑。路線卡片的「匯出路線圖」可以下載站牌式路線圖（PNG）。</p><p><b>即時監控。</b>地圖上的小公車就是行駛中的班次，底下的色條是載客率（綠、黃、紅）。點一下或按住公車，左下角會出現即時載客：車上幾人、下一站、站上候車人數，以及車上乘客各要到哪一站。</p><p><b>站牌人潮。</b>站牌的顏色代表候車人潮：白色沒人、綠色 1–9 人、黃色 10–24 人、橘色 25–49 人、紅色 50 人以上，右上角的數字是正在等車的人數。點站牌可以看各路線、各方向各有多少人在等、要去哪裡、最久等了幾分鐘，以及下一班車幾分鐘後到、車上還有多少空位。</p><p><b>總調度站與空車。</b>每個縣市有數座總調度站（地圖上的「調」字），每條路線都要在路線卡片選一座，沒選就不會排班；起站不能當調度站，離起站或終點 400 公尺內的不能選。車輛每天第一班從調度站空車開到起站才發車，最後一班後開回調度站；同一台車跑完一條路線再去另一條，要先從上一班的終點空車開過去，趕不上就不能排那一班。空車時間算司機工時、也耗油，在車輛運用圖上以灰色淺色塊顯示。</p><p><b>平日與假日。</b>第 1 天是週一，週六、週日是假日。假日沒有上下班尖峰，人潮集中在白天到傍晚，也不塞車；市府專車假日停駛。「排班」可以切換平日班表和假日班表分開設定，假日班表一開始會把尖峰班距放寬成離峰班距。</p><p><b>政府運價補貼。</b>公告運價每段 $22，乘客實付的票價（預設 $15）跟公告運價的差額由政府補貼給公司，所以每位乘客實收 $22。票價訂超過公告運價就沒有補貼。</p><p><b>同業競爭與聯營。</b>其他客運公司會挑你載客多的路線，在同一段開競爭路線搶客（地圖上的細虛線）；開線速度不會太快，第 4 天後才會出現第一條，之後至少隔 5 天。同站牌先來先上，對方連幾天載不到人就會退出。同業也會提議聯營：對方出車和司機加入你的路線，各收各車上的票錢。在「同業」分頁可以查看和回覆。</p><p><b>市府任務。</b>「任務」分頁會不定時出現市府或機關委託的通勤專車訂單：指定起訖點、早晚發車時刻和天數。接單後隔天開始，把車拖進那條專車路線，每準時開出一班就付錢；全部準時完成還有獎金。</p><p><b>6. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
+  <p><b>3. 營運賺錢。</b>乘客在站牌等車，上車付票價。每條路線可以在路線卡片設定票價：一段票、分段票（2–5 段，跨段要多付）或里程計費。乘客心中有合理票價（8 公里內約 $15，更遠每公里多約 $1.5）：收得比合理貴，搭車的人會明顯變少；便宜一點會吸引更多人。長路線用分段票或里程計費，比較能從長途乘客多收一點。每個人願意等的時間不同（5 到 60 分鐘，約一成的人會一直等），等太久就會離開，口碑下降、明天人變少；服務好口碑上升，人越來越多。</p>
+  <p><b>4. 車輛停在調度站。</b>每台車都停在某個總調度站，路線會自動使用自己調度站裡車型符合的車；要換站到「車隊」改。站內車不夠時，可以在「排班」點缺班的班次向別的調度站借車（或按「缺班自動跨站借車」），借來的車開完那一班會空車開回原調度站。</p><p><b>派車細節。</b>在「排班」點任一班次，會列出所有車在那個時間的狀況：可以派、正在跑哪一班、空車趕不上或車型不符，直接按「派這台」就指定給那一班（📌），系統會先保留它。其餘班次照下面的方式自動排。每台車都有車號。在「排班」把車號拖進路線就完成調度，一條路線可以混用不同車型，同一台車也能同時調度到多條路線，系統會自動接續班次。路線可設定允許的車型，不符合的車會反灰。</p><p><b>5. 司機工時。</b>每個班次發車前 30 分到收班後 30 分算工時，中間更長的休息不算；每人每天最多 10 小時，超過 8 小時算加班。</p><p><b>區間車與路線圖。</b>「報表」的區間人流分析會畫出每個路段的載客人次，標出最擠的區間；需求集中在一段時，可以按「開區間車」，選起訖站建立一條共用站牌的區間路線，車輛只在那段來回跑。路線卡片的「匯出路線圖」可以下載站牌式路線圖（PNG）。</p><p><b>即時監控。</b>地圖上的小公車就是行駛中的班次，底下的色條是載客率（綠、黃、紅）。點一下或按住公車，左下角會出現即時載客：車上幾人、下一站、站上候車人數，以及車上乘客各要到哪一站。</p><p><b>站牌人潮。</b>站牌的顏色代表候車人潮：白色沒人、綠色 1–9 人、黃色 10–24 人、橘色 25–49 人、紅色 50 人以上，右上角的數字是正在等車的人數。點站牌可以看各路線、各方向各有多少人在等、要去哪裡、最久等了幾分鐘，以及下一班車幾分鐘後到、車上還有多少空位。</p><p><b>總調度站與空車。</b>每個縣市有數座總調度站（地圖上的「調」字），每條路線都要在路線卡片選一座，沒選就不會排班；起站不能當調度站，離起站或終點 400 公尺內的不能選。車輛每天第一班從調度站空車開到起站才發車，最後一班後開回調度站；同一台車跑完一條路線再去另一條，要先從上一班的終點空車開過去，趕不上就不能排那一班。空車時間算司機工時、也耗油，在車輛運用圖上以灰色淺色塊顯示。</p><p><b>平日與假日。</b>第 1 天是週一，週六、週日是假日。假日沒有上下班尖峰，人潮集中在白天到傍晚，也不塞車；市府專車假日停駛。「排班」可以切換平日班表和假日班表分開設定，假日班表一開始會把尖峰班距放寬成離峰班距。</p><p><b>政府政策與活動。</b>不定時會出現幾天的政策或活動，例如電動公車半價、新車打折、油價大跌、每位乘客加碼補貼、捷運維修讓公車人潮變多、大型活動、零利率貸款、新闢路線免開辦費。出現時畫面上方會有黃色公告，抓緊時機買車、開線。</p><p><b>政府運價補貼。</b>公告運價每段 $22，乘客實付的票價（預設 $15）跟公告運價的差額由政府補貼給公司，所以每位乘客實收 $22。票價訂超過公告運價就沒有補貼。</p><p><b>同業競爭與聯營。</b>其他客運公司會挑你載客多的路線，在同一段開競爭路線搶客（地圖上的細虛線）；開線速度不會太快，第 4 天後才會出現第一條，之後至少隔 5 天。同站牌先來先上，對方連幾天載不到人就會退出。同業也會提議聯營：對方出車和司機加入你的路線，各收各車上的票錢。在「同業」分頁可以查看和回覆。</p><p><b>市府任務。</b>「任務」分頁會不定時出現市府或機關委託的通勤專車訂單：指定起訖點、早晚發車時刻和天數。接單後隔天開始，把車拖進那條專車路線，每準時開出一班就付錢；全部準時完成還有獎金。</p><p><b>6. 擴張。</b>每天結算票收、油電費、司機薪資和保養。用盈餘買車、請司機、蓋候車亭、開更多路線。</p>
   <h3>經營小訣竅</h3><p>尖峰（07–09、17–19）需求是離峰的近兩倍，班距要密；深夜少發車省油錢。一輛車全天跑大約需要兩位司機。電動巴士貴，但每公里成本只有柴油車的三分之一。</p>
   <p class="mut">地圖：© OpenStreetMap 貢獻者；道路路徑：OSRM。需求熱區與數值為遊戲設定，非真實運量。</p>`}
 
@@ -1548,12 +1595,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
     $('noDel').onclick=()=>$('modal').innerHTML='';return}
   if(d.shopc){window.shopC=d.shopc;render();return}
   if(d.sbuy){const [mid,rid]=d.sbuy.split(':'),m=MODEL[mid],r=S.routes.find(x=>x.id===+rid);if(!m||!r||!r.mission)return;const ms=r.mission,left=ms.sub.n-(ms.subUsed||0);if(left<=0)return toast('這條專車的補助名額用完了');
-    const amt=Math.round(m.price*ms.sub.pct),pay=m.price-amt;if(spend(pay,'買車')){const nb=newBus(mid);nb.sub={rid:r.id,amt};ms.subUsed=(ms.subUsed||0)+1;r.buses.push(nb.id);S.today.sub=(S.today.sub||0)+amt;toast(`政府補助 ${money(amt)}，${nb.no} 已派到「${r.name}」`);replan();render();save()}return}
+    const amt=Math.round(m.price*ms.sub.pct),pay=Math.max(0,Math.round(m.price*evPrice(m))-amt);if(spend(pay,'買車')){const nb=newBus(mid);nb.depot=r.depotId||defDep();nb.sub={rid:r.id,amt};ms.subUsed=(ms.subUsed||0)+1;r.buses.push(nb.id);S.today.sub=(S.today.sub||0)+amt;toast(`政府補助 ${money(amt)}，${nb.no} 已派到「${r.name}」`);replan();render();save()}return}
   if(d.loan){const L0=LOANS[+d.loan];if(!L0)return;const owed=(S.loans||[]).reduce((a,l)=>a+l.left,0);if(owed+L0[0]*(1+L0[2])>LOAN_MAX)return toast('貸款額度不足，先還掉一些再借');
-    S.loans=S.loans||[];S.loans.push({id:Date.now(),amt:L0[0],left:Math.round(L0[0]*(1+L0[2])),pay:Math.round(L0[0]*(1+L0[2])/L0[1]),days:L0[1]});S.money+=L0[0];toast('借到 '+money(L0[0])+'，每天自動還 '+money(S.loans.at(-1).pay));render();save();return}
+    S.loans=S.loans||[];const ir=evOn('loan0')?0:L0[2];S.loans.push({id:Date.now(),amt:L0[0],left:Math.round(L0[0]*(1+ir)),pay:Math.round(L0[0]*(1+ir)/L0[1]),days:L0[1]});S.money+=L0[0];toast('借到 '+money(L0[0])+'，每天自動還 '+money(S.loans.at(-1).pay));render();save();return}
   if(d.repay){const l=(S.loans||[]).find(x=>x.id===+d.repay);if(!l)return;const amt=Math.round(l.left*.97);if(spend(amt,'提前還款')){S.loans=S.loans.filter(x=>x!==l);toast('提前還清，省下 '+money(l.left-amt)+' 利息');render();save()}return}
-  if(d.buy){if(spend(MODEL[d.buy].price,'買車')){const nb=newBus(d.buy);toast('買進 '+nb.no+'，到「排班」把它拖進路線');render();save()}return}
-  if(d.sell){const bb=busById(+d.sell);if(bb&&bb.sub)return toast('補助車在任務結束前不能賣');if(bb&&!busRoutes(bb).length){unpinBus(bb.id);S.buses=S.buses.filter(x=>x!==bb);S.money+=SP(bb).price*.6;replan();render();save()}return}
+  if(d.buy){if(spend(Math.round(MODEL[d.buy].price*evPrice(MODEL[d.buy])),'買車')){const nb=newBus(d.buy);nb.depot=defDep();toast('買進 '+nb.no+'，停在'+DEP[nb.depot].name+'，那裡的路線會自動用它');replan();render();save()}return}
+  if(d.sell){const bb=busById(+d.sell);if(bb&&bb.sub)return toast('補助車在任務結束前不能賣');if(bb){unpinBus(bb.id);S.buses=S.buses.filter(x=>x!==bb);S.money+=SP(bb).price*.6;replan();render();save()}return}
   if(d.bus){const bb=busById(+d.bus),r=S.routes.find(x=>x.id===selR);if(!bb||!r)return;if(d.in==='1')r.buses=r.buses.filter(x=>x!==bb.id);else if(canRun(bb,r))r.buses.push(bb.id);replan();render();save();return}
   if(d.allow){const r=S.routes.find(x=>x.id===selR),k=d.allow;if(r.allow.includes(k)){if(r.allow.length===1)return toast('至少要允許一種車型');r.allow=r.allow.filter(x=>x!==k);const out=r.buses.filter(id=>busById(id).type===k);r.buses=r.buses.filter(id=>busById(id).type!==k);if(out.length)toast('已把 '+out.length+' 輛'+BUS[k].n+'移出路線')}else r.allow.push(k);replan();render();save();return}
   if(b.id==='newR'){const id=S.nextRoute++;S.routes.push({id,name:id+'路',color:COL[(id-1)%COL.length],stops:[],hw:[20,10,15,10,20],mode:'hw',times:[],allow:ALLC.slice(),buses:[],kind:'two',back:null,geo:{},draft:true});selR=id;tab='routes';replan();setEdit(id);toast('點地圖設站，游標旁會顯示預估流量');return}
@@ -1561,6 +1608,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.rs){selR=+d.rs;render();return}
   if(d.rpick){pickRoute(+d.rpick);return}
   if(d.sv){setView(d.sv);render();save();return}
+  if(d.borrow){const r=S.routes.find(x=>x.id===+d.borrow);if(!r)return;const n=autoBorrow(r);render();save();toast(n?`跨站借了 ${n} 班的車，開完都會空車回原調度站`:'附近調度站這些時間也沒有空車可以借');return}
   if(b.id==='coSet'){setCo($('coIn').value);return}
   if(d.mode){const r=S.routes.find(x=>x.id===selR);if(d.mode==='fixed'&&r.mode!=='fixed'){if(!r.times.length||JSON.stringify(r.times)===r._hwCopy){r.times=hwDeps(r);r._hwCopy=JSON.stringify(r.times);toast(`已把班距排法的 ${r.times.length} 班帶進固定班次，紅色的班次可以點一下改時間或刪除`)}else toast('保留你之前手動調整過的班次；要改用班距排法的結果，按「用班距排法產生」')}r.mode=d.mode;window.tSel=null;replan();render();save();return}
   if(d.dws){S.dwell=Math.max(3,Math.min(30,dwellSec()+ +d.dws));replan();render();save();return}
@@ -1587,6 +1635,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.id==='reset'||b.id==='menuBtn'){showRecords();return}
 });
 document.addEventListener('change',e=>{const el=e.target,r=S.routes.find(x=>x.id===selR);
+  if(el.dataset.bdep!==undefined){const bb=busById(+el.dataset.bdep);if(!bb)return;if(bb.sub&&el.value!==S.routes.find(x=>x.id===bb.sub.rid)?.depotId){el.value=bb.depot;return toast('補助車要留在專車的調度站')}bb.depot=el.value;unpinBus(bb.id);replan();render();save();toast(bb.no+' 移到 '+DEP[bb.depot].name);return}
+  if(el.id==='newDep'){S.newDep=el.value;save();return}
   if(el.dataset.depsel!==undefined){S.pickDepot=+el.dataset.depsel;if(el.value)setDepot(el.value);else{S.pickDepot=null}return}
   if(el.id==='dwin'){S.dwell=Math.max(3,Math.min(30,Math.round(+el.value)||10));replan();render();save();return}
   if(el.dataset.hwin!==undefined){r.hw[+el.dataset.hwin]=Math.max(0,Math.min(120,Math.round(+el.value)||0));replan();render();save();return}
@@ -1620,7 +1670,9 @@ document.addEventListener('drop',e=>{const z=e.target.closest?.('.zone,.pool');i
 
 /* ===== 主迴圈 ===== */
 function start(saved){
-  S=saved&&saved.v===1?saved:(load()||fresh());S.edit=null;S.pickDepot=null;S.routes.forEach(r=>{if(!r.mission&&r.allow&&r.allow.length===3&&['mid','big','ev'].every(k=>r.allow.includes(k)))r.allow=ALLC.slice()});if(!S.missions){S.missions={offers:[],active:[],nextId:1,done:0,earned:0};genOffers(2)}S.started=S.started||Date.now();if(!S.stats){S.stats={board:0,rev:0,net:0,best:null};for(const h of S.hist||[]){S.stats.board+=h.board;S.stats.rev+=h.rev;S.stats.net+=h.net;if(!S.stats.best||h.net>S.stats.best.net)S.stats.best={day:h.day,net:h.net}}}S.sv=S.sv||'wd';S.routes.forEach(r=>{if(!r.draft&&r.stops.length>1&&!depotOf(r))autoDepot(r);delete r.depot;r.mode=r.mode||'hw';r.times=r.times||[];r.allow=r.allow||['mid','big','ev'];r.kind=r.kind||'two';r.back=r.back||null;r.geo=r.geo||{};if(r.path){r.geo[0]={key:r.stops.join(','),path:r.path,legs:r.legs}}r.path=r.legs=undefined;ensureAlt(r)});
+  S=saved&&saved.v===1?saved:(load()||fresh());S.edit=null;S.pickDepot=null;S.routes.forEach(r=>{if(!r.mission&&r.allow&&r.allow.length===3&&['mid','big','ev'].every(k=>r.allow.includes(k)))r.allow=ALLC.slice()});if(!S.missions){S.missions={offers:[],active:[],nextId:1,done:0,earned:0};genOffers(2)}S.started=S.started||Date.now();if(!S.stats){S.stats={board:0,rev:0,net:0,best:null};for(const h of S.hist||[]){S.stats.board+=h.board;S.stats.rev+=h.rev;S.stats.net+=h.net;if(!S.stats.best||h.net>S.stats.best.net)S.stats.best={day:h.day,net:h.net}}}S.sv=S.sv||'wd';S.routes.forEach(r=>{if(!r.rival&&!r.draft&&r.stops.length>1&&!depotOf(r))autoDepot(r)});
+  for(const b of S.buses)if(!b.depot||!DEP[b.depot]){const r=S.routes.find(x=>mine(x)&&x.depotId&&(x.buses||[]).includes(b.id))||S.routes.find(x=>mine(x)&&!x.mission&&x.depotId);b.depot=r?r.depotId:'tp6'}
+  S.routes.forEach(r=>{if(!r.draft&&r.stops.length>1&&!depotOf(r))autoDepot(r);delete r.depot;r.mode=r.mode||'hw';r.times=r.times||[];r.allow=r.allow||['mid','big','ev'];r.kind=r.kind||'two';r.back=r.back||null;r.geo=r.geo||{};if(r.path){r.geo[0]={key:r.stops.join(','),path:r.path,legs:r.legs}}r.path=r.legs=undefined;ensureAlt(r)});
   if(!S.buses){S.buses=[];S.nextBus=101;const pool={};for(const k in BUS){pool[k]=[];for(let i=0;i<(S.owned?.[k]||0);i++)pool[k].push(newBus(k).id)}
     S.routes.forEach(r=>{r.buses=(pool[r.type||'mid']||[]).splice(0,r.fleet||0);r.fleet=undefined;r.type=undefined});S.owned=undefined}
   initMap();replan();drawStops();render();
