@@ -463,8 +463,8 @@ function loadLive(){try{const L0=JSON.parse(localStorage.getItem(KEY+'.live'));i
     // 存檔前那一小段時間已經發車、但存檔裡還沒有的班次，一起補上
     for(let k=r.next-1;k>=0&&p.trips[k].t>L0.time-.01&&p.trips[k].t<=S.time;k--)if(!T.trips.some(t=>t.r===r.id&&t.dep===p.trips[k].t&&(t.sd||0)===(p.trips[k].sd||0)))r.next=k}}catch(e){}}
 /* 版本：每次更新改 BUILD。進行中的存檔會自動套用新規則；開局才決定的內容（例如 1 路的站序）則詢問要不要換成新版 */
-const BUILD='2026-12-30b';
-const CHANGES=['雙向調度改成兩頭各自發來回班：到對面端點馬上折返，工時不夠就在端點換司機；排班表分兩頭列出發車時刻和調度站，指定車輛和微調不再互相連動','路線可以勾選多座調度站：勾選的站裡有空車就能出班，不算跨站借調','誤點代班更積極：每分鐘重找一次空車，調度站裡這段時間沒排班的車也能直接代班','電動車的車牌改成 E 開頭（例如 EAB-1027），舊存檔的電動車會自動換牌','長途班次可以換司機接力：一位司機開不完的班次，會切成 2–4 段由不同司機在途中交接','第 100 天後會隨機出現壞消息：寒流、豪雨、颱風假、馬拉松交通管制（站牌暫停、路線改道）、油價上漲，同業也一樣受影響','有區間車的路線，「動態」可以切換「合併看」：主線和區間車畫在同一條站序上，每站顯示最快到的那班','10 小時內排不出來的班次可以報加班，每人每天最長 12 小時；加班費照勞基法：第 9–10 小時加給 1/3、第 11–12 小時加給 2/3','司機缺班會寫清楚原因：單一班次超過每天 10 小時工時上限的，會直接標出路線和班次，不再叫你多請司機','大幅改善大型車隊的效能：重新排班快約 8 倍，車隊頁更快開，司機很多時班表預設收起來','車隊頁同時列出平日和假日各要幾位司機、會缺幾班，建議在職人數改用比較多的那天來算','連兩班來時，少數看動態的乘客會讓很擠的那班先走，改搭後面幾分鐘內比較空的車','效能改善：路線和站牌多的時候不會再越來越卡','自家的車也改成車牌號碼（例如 KKE-2718），舊存檔的車會自動換成車牌','同業的車改顯示車牌號碼（例如 KKA-1235），動態看板和地圖上都看得到','預定的車誤點還沒回來時，改派別台準時的空車先開，誤點的車回來接後面的班次','動態和車隊會標出每台車是低地板、大復康巴士還是一般車（輪椅能不能上）','兩台車同時到站可以一起上下客，但站上不能超過前車；行駛途中、或前車要停站而後車不用停時可以超車；每站上下客最多 30 秒','右側資訊欄預設加寬，也可以拖曳左邊的把手自己調整寬度（雙擊恢復預設）','報表加上各路線的成本和利潤（油電、司機薪資、保養分攤），歷史明細也有各路線利潤','乘客有通勤方向：平日早上尖峰多從住宅區往熱點、傍晚尖峰從熱點往住宅區，順向的班次會比較擠','一例一休上線：司機每 14 天要休 2 天，每天大約七分之一的司機輪休，要多請一些司機','可以加開臨時班次：在「排班」輸入時間按「加開一班」，只開一次，隔天不會再開','聯營班次改成預設各開一半，可以在「同業」分頁跟對方協商要開幾成；要對方少開，對方可能會拒絕','修正借錢後馬上提前還款反而會賺錢的問題：提前還款只減免未到期利息的一半','同業也會開跟你完全不重疊的路線，你可以在「同業」分頁申請聯營','路線可以改顏色：在路線頁的名稱下面挑色票或自訂顏色，路線重疊時比較好認','調度站不再限制離端點的距離，起站旁邊的調度站也可以選','長路線可以雙向調度：兩頭各設一座調度站，兩頭同時發車、每班單趟，末班停在對面調度站過夜','關掉瀏覽器再打開，行駛中的車和候車乘客會接著上次的位置繼續','同業也會收到乘客意見並決定要不要回應；同業有自己的口碑，會影響他們的搭車人數','新增乘客意見：加密班距、首班提早、末班延後、開新路線，期限內做到可以加口碑（在「任務」分頁）','第 100 天起一天取消 5 班以上，可能被公路局罰款 50 萬（同業也是）','同業有自己的帳：載客不佳、錢燒光會倒閉；載客好會加班','「動態」分頁可以看同業路線和他們的班車','約三成五的乘客會看動態，車快到才到站牌；等太久就改搭同站其他路線，都太久就不搭了','公車不會提早離站：比時刻表早到要等到預定時間才開，串車大幅減少','國道客運走高速公路，不會遇到紅綠燈','班距排法可以設定首班和末班發車時間','班距只分尖峰、離峰、夜間三種（清晨併入離峰）；你原本的班距已自動換算：尖峰取早晚尖峰較密的那個','整體搭車人數提高約三成半，尖峰時段比較容易滿車','路線可以分成市區公車、快速公車、國道客運：快速公車只載 3 公里以上、國道客運只載 12 公里以上的乘客，車速較快、紅綠燈較少，乘客也願意付較高的票價','兩班之間空檔太長（超過那條路線跑一趟來回的時間，至少 30 分）時，車會先空車開回調度站休息，下一班再從調度站出車','端點不再停等休息：車到終點直接回頭，司機統一在調度站休息','誤點時車一回來就直接出發追班；如果拖到下一班的發車時間還出不了門，這班就取消，乘客會很不滿（同業也一樣）','車輛改成停在調度站：路線自動用自己調度站的車，原本配在路線上的車已經移到那條路線的調度站；站內不夠時可以跨站借車，開完那班空車回原站','排班頁精簡：只留班次、缺班、調度站車數、班距與需車、發車時刻和運用圖，其他收進可展開的區塊','等車的人耐心不同：5 到 60 分鐘隨機，約一成的人會一直等','新增政府政策與活動：電動車半價、新車 7 折、油價大跌、乘客加碼補貼、捷運維修人潮增加、大型活動、零利率貸款、新闢路線免開辦費，不定時出現幾天','車輛運用圖改成顯示全部車輛，並多一列「閒置車」：每 15 分鐘有幾台車沒事，一眼看出還能加多少班次','班距排法也能微調單一班次：點那一班就能改時間、提早或延後 5 分、刪除，其他班次照班距不變；改過的班次標 ✎，可以一鍵恢復','聯營路線的班表分得出誰發車：同業的班次是虛線框、標公司簡稱，上方列出你和對方各幾班；車輛運用圖也多了對方車的列，地圖上對方的車用對方的顏色','排班可以一班一班派車：點任一班次，列出每台車那時候能不能派（可用、正在跑別的班、空車趕不上、車型不符），按「派這台」就指定；拖車進路線仍可當自動排班的班底','「報表」新增歷史營運：列出之前每一天的載客、流失、滿意度和收支，點任一天可以看收支明細和各路線成績；也有近 7 天合計和平假日平均','同業不再開跟你一模一樣的路線：只會重疊一段，另一頭岔到別的熱點','可以替自己的公司取名：到「報表」最上面改名，畫面左上角會顯示','區分平日與假日：週六、日沒有通勤尖峰、人潮在白天，市府專車停駛；排班頁可以分開設定平日班表和假日班表（你的假日班表已先用離峰班距自動建好）','票價補貼：公告運價每段 $22，乘客付 $15、差額 $7 由政府補貼，所以每位乘客實收 $22（結算會分開列出）','開放同業競爭：其他客運會慢慢在你熱門的路線旁開競爭路線搶客，也可能提議跟你聯營；新的「同業」分頁可以查看和回覆','新增各縣市的「總調度站」：每條路線都要選一座調度站，車從調度站空車開到端點才發車，起站不能當調度站。你現有的路線已經自動分配到最近、可用的調度站，可以在路線卡片改','新路線、區間車開通前要先選總調度站，沒選就不會排班','排班頁新增「合併排班表」：主線和區間車（同名的直達車、副線也算）放在一起看，還會提醒幾乎同時發車的班次','市府專車會顯示載客：早上只跑去程載員工、傍晚只跑回程，另一趟空車','共站的路線：候車的人先來先上，只要來的車會到他要去的站就上車，不一定等原本那條路線','新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
+const BUILD='2026-12-31a';
+const CHANGES=['同業只能用現有公車站牌開路線（舊路線的自設站會換成附近的真實站牌），同業也變強了：班次更密、口碑和資金更好、比較不會輕易退場、會挑人多的熱點開線','雙向調度改成兩頭各自發來回班：到對面端點馬上折返，工時不夠就在端點換司機；排班表分兩頭列出發車時刻和調度站，指定車輛和微調不再互相連動','路線可以勾選多座調度站：勾選的站裡有空車就能出班，不算跨站借調','誤點代班更積極：每分鐘重找一次空車，調度站裡這段時間沒排班的車也能直接代班','電動車的車牌改成 E 開頭（例如 EAB-1027），舊存檔的電動車會自動換牌','長途班次可以換司機接力：一位司機開不完的班次，會切成 2–4 段由不同司機在途中交接','第 100 天後會隨機出現壞消息：寒流、豪雨、颱風假、馬拉松交通管制（站牌暫停、路線改道）、油價上漲，同業也一樣受影響','有區間車的路線，「動態」可以切換「合併看」：主線和區間車畫在同一條站序上，每站顯示最快到的那班','10 小時內排不出來的班次可以報加班，每人每天最長 12 小時；加班費照勞基法：第 9–10 小時加給 1/3、第 11–12 小時加給 2/3','司機缺班會寫清楚原因：單一班次超過每天 10 小時工時上限的，會直接標出路線和班次，不再叫你多請司機','大幅改善大型車隊的效能：重新排班快約 8 倍，車隊頁更快開，司機很多時班表預設收起來','車隊頁同時列出平日和假日各要幾位司機、會缺幾班，建議在職人數改用比較多的那天來算','連兩班來時，少數看動態的乘客會讓很擠的那班先走，改搭後面幾分鐘內比較空的車','效能改善：路線和站牌多的時候不會再越來越卡','自家的車也改成車牌號碼（例如 KKE-2718），舊存檔的車會自動換成車牌','同業的車改顯示車牌號碼（例如 KKA-1235），動態看板和地圖上都看得到','預定的車誤點還沒回來時，改派別台準時的空車先開，誤點的車回來接後面的班次','動態和車隊會標出每台車是低地板、大復康巴士還是一般車（輪椅能不能上）','兩台車同時到站可以一起上下客，但站上不能超過前車；行駛途中、或前車要停站而後車不用停時可以超車；每站上下客最多 30 秒','右側資訊欄預設加寬，也可以拖曳左邊的把手自己調整寬度（雙擊恢復預設）','報表加上各路線的成本和利潤（油電、司機薪資、保養分攤），歷史明細也有各路線利潤','乘客有通勤方向：平日早上尖峰多從住宅區往熱點、傍晚尖峰從熱點往住宅區，順向的班次會比較擠','一例一休上線：司機每 14 天要休 2 天，每天大約七分之一的司機輪休，要多請一些司機','可以加開臨時班次：在「排班」輸入時間按「加開一班」，只開一次，隔天不會再開','聯營班次改成預設各開一半，可以在「同業」分頁跟對方協商要開幾成；要對方少開，對方可能會拒絕','修正借錢後馬上提前還款反而會賺錢的問題：提前還款只減免未到期利息的一半','同業也會開跟你完全不重疊的路線，你可以在「同業」分頁申請聯營','路線可以改顏色：在路線頁的名稱下面挑色票或自訂顏色，路線重疊時比較好認','調度站不再限制離端點的距離，起站旁邊的調度站也可以選','長路線可以雙向調度：兩頭各設一座調度站，兩頭同時發車、每班單趟，末班停在對面調度站過夜','關掉瀏覽器再打開，行駛中的車和候車乘客會接著上次的位置繼續','同業也會收到乘客意見並決定要不要回應；同業有自己的口碑，會影響他們的搭車人數','新增乘客意見：加密班距、首班提早、末班延後、開新路線，期限內做到可以加口碑（在「任務」分頁）','第 100 天起一天取消 5 班以上，可能被公路局罰款 50 萬（同業也是）','同業有自己的帳：載客不佳、錢燒光會倒閉；載客好會加班','「動態」分頁可以看同業路線和他們的班車','約三成五的乘客會看動態，車快到才到站牌；等太久就改搭同站其他路線，都太久就不搭了','公車不會提早離站：比時刻表早到要等到預定時間才開，串車大幅減少','國道客運走高速公路，不會遇到紅綠燈','班距排法可以設定首班和末班發車時間','班距只分尖峰、離峰、夜間三種（清晨併入離峰）；你原本的班距已自動換算：尖峰取早晚尖峰較密的那個','整體搭車人數提高約三成半，尖峰時段比較容易滿車','路線可以分成市區公車、快速公車、國道客運：快速公車只載 3 公里以上、國道客運只載 12 公里以上的乘客，車速較快、紅綠燈較少，乘客也願意付較高的票價','兩班之間空檔太長（超過那條路線跑一趟來回的時間，至少 30 分）時，車會先空車開回調度站休息，下一班再從調度站出車','端點不再停等休息：車到終點直接回頭，司機統一在調度站休息','誤點時車一回來就直接出發追班；如果拖到下一班的發車時間還出不了門，這班就取消，乘客會很不滿（同業也一樣）','車輛改成停在調度站：路線自動用自己調度站的車，原本配在路線上的車已經移到那條路線的調度站；站內不夠時可以跨站借車，開完那班空車回原站','排班頁精簡：只留班次、缺班、調度站車數、班距與需車、發車時刻和運用圖，其他收進可展開的區塊','等車的人耐心不同：5 到 60 分鐘隨機，約一成的人會一直等','新增政府政策與活動：電動車半價、新車 7 折、油價大跌、乘客加碼補貼、捷運維修人潮增加、大型活動、零利率貸款、新闢路線免開辦費，不定時出現幾天','車輛運用圖改成顯示全部車輛，並多一列「閒置車」：每 15 分鐘有幾台車沒事，一眼看出還能加多少班次','班距排法也能微調單一班次：點那一班就能改時間、提早或延後 5 分、刪除，其他班次照班距不變；改過的班次標 ✎，可以一鍵恢復','聯營路線的班表分得出誰發車：同業的班次是虛線框、標公司簡稱，上方列出你和對方各幾班；車輛運用圖也多了對方車的列，地圖上對方的車用對方的顏色','排班可以一班一班派車：點任一班次，列出每台車那時候能不能派（可用、正在跑別的班、空車趕不上、車型不符），按「派這台」就指定；拖車進路線仍可當自動排班的班底','「報表」新增歷史營運：列出之前每一天的載客、流失、滿意度和收支，點任一天可以看收支明細和各路線成績；也有近 7 天合計和平假日平均','同業不再開跟你一模一樣的路線：只會重疊一段，另一頭岔到別的熱點','可以替自己的公司取名：到「報表」最上面改名，畫面左上角會顯示','區分平日與假日：週六、日沒有通勤尖峰、人潮在白天，市府專車停駛；排班頁可以分開設定平日班表和假日班表（你的假日班表已先用離峰班距自動建好）','票價補貼：公告運價每段 $22，乘客付 $15、差額 $7 由政府補貼，所以每位乘客實收 $22（結算會分開列出）','開放同業競爭：其他客運會慢慢在你熱門的路線旁開競爭路線搶客，也可能提議跟你聯營；新的「同業」分頁可以查看和回覆','新增各縣市的「總調度站」：每條路線都要選一座調度站，車從調度站空車開到端點才發車，起站不能當調度站。你現有的路線已經自動分配到最近、可用的調度站，可以在路線卡片改','新路線、區間車開通前要先選總調度站，沒選就不會排班','排班頁新增「合併排班表」：主線和區間車（同名的直達車、副線也算）放在一起看，還會提醒幾乎同時發車的班次','市府專車會顯示載客：早上只跑去程載員工、傍晚只跑回程，另一趟空車','共站的路線：候車的人先來先上，只要來的車會到他要去的站就上車，不一定等原本那條路線','新增「動態」分頁的等車看板：選路線和方向，看每站還要等幾分鐘、車子開到哪、車上多擠','車速改成每一站重新抽 ×0.8–1.2，不再整趟同一個倍率，比較不會一直追到前車','「車隊」新增資金周轉：銀行貸款、政府購車補助（接園區或高需求通勤專車）','排班表：從班距排法切到固定班次會帶入班距結果，可以逐班改時間、提早／延後 5 分或刪除','更新會自動套用到進行中的遊戲，不用重新開始'];
 function r1Outdated(){const r=S.routes.find(x=>x.id===1&&!x.mission);if(!r)return false;const nm=id=>{const st=stopById(id);return st?st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4):''};
   const want=o=>o.map(id=>{const st=R1.stops.find(x=>x.id===id);return st.name+'@'+st.lat.toFixed(4)+','+st.lng.toFixed(4)}).join('|');
   return r.stops.map(nm).join('|')!==want(R1.out)||(r.back||[]).map(nm).join('|')!==want(R1.back)}
@@ -927,25 +927,27 @@ function rvSlice(base,L,a){const ids=base.stops.slice(a,a+L);let back=null;
   if(base.back&&base.back.length){const sd=(x,y)=>{const p=stopById(x),q=stopById(y);return p&&q?hav([p.lat,p.lng],[q.lat,q.lng]):1e9};
     const near=t=>{let bi=0,bd=1e12;base.back.forEach((id,i)=>{const x=sd(id,t);if(x<bd){bd=x;bi=i}});return bi};const ib=near(ids.at(-1)),ia=near(ids[0]);if(ib<ia)back=base.back.slice(ib,ia+1)}
   return {ids,back}}
+/* 同業只能用現有的公車站牌開路線：沿線每個點找 350 公尺內最近的真實站牌，找不到就跳過那個點 */
+const rvStop=(la,ln,max=350)=>{const rs=nearRealW(la,ln,max);return rs?realStop(rs):null};
+const isRealSt=st=>!!(st&&(st.real||REAL.length&&nearReal(st.lat,st.lng,8)));
 /* 從某一站岔出去，往附近一個你沒經過的熱點走，沿途用現有站牌（沒有就自己設站） */
 function rvBranch(base,from){const E=stopById(from);if(!E)return null;const mineSt=S.routes.filter(mine).flatMap(allIds).map(stopById).filter(Boolean);
   const far=(la,ln)=>Math.min(...mineSt.map(x=>hav([la,ln],[x.lat,x.lng])));
   const hs=CITIES[S.city].hotspots.map(h=>({h,d:hav([E.lat,E.lng],[h[1],h[2]])})).filter(x=>x.d>1500&&x.d<6000&&far(x.h[1],x.h[2])>1200);
   if(!hs.length)return null;hs.sort((a,b)=>b.h[3]*(.5+Math.random())-a.h[3]*(.5+Math.random()));const h=hs[0].h,K=Math.max(2,Math.min(6,Math.round(hs[0].d/700))),out=[];
-  for(let k=1;k<=K;k++){const la=E.lat+(h[1]-E.lat)*k/K,ln=E.lng+(h[2]-E.lng)*k/K,rs=nearReal(la,ln,250);let id;
-    if(rs)id=realStop(rs);else{const st={id:S.nextStop++,name:k===K?h[0]:nameFor(la,ln).replace(/附近$/,''),lat:la,lng:ln,shelter:false};S.stops.push(st);id=st.id}
+  if(!REAL.length)return null;
+  for(let k=1;k<=K;k++){const la=E.lat+(h[1]-E.lat)*k/K,ln=E.lng+(h[2]-E.lng)*k/K,id=rvStop(la,ln,k===K?600:350);if(id==null){if(k===K)return null;continue}
     if(!out.includes(id)&&id!==from)out.push(id)}
-  return out.length?{ext:out,to:h[0]}:null}
+  return out.length?{ext:out,to:stopById(out.at(-1))?.name||h[0]}:null}
 /* 同業也會開跟你完全不相干的路線：挑兩個你沒服務到的熱點連起來 */
-function rvIndep(){const mineSt=S.routes.filter(mine).flatMap(allIds).map(stopById).filter(Boolean),rvSt=S.routes.filter(r=>r.rival).flatMap(allIds).map(stopById).filter(Boolean);
+function rvIndep(){if(!REAL.length)return null;const mineSt=S.routes.filter(mine).flatMap(allIds).map(stopById).filter(Boolean),rvSt=S.routes.filter(r=>r.rival).flatMap(allIds).map(stopById).filter(Boolean);
   const far=(la,ln,L)=>L.length?Math.min(...L.map(x=>hav([la,ln],[x.lat,x.lng]))):1e9;
   const hs=CITIES[S.city].hotspots.filter(h=>far(h[1],h[2],mineSt)>1200&&far(h[1],h[2],rvSt)>600);if(hs.length<2)return null;
-  for(let tries=0;tries<12;tries++){const A=hs[Math.floor(Math.random()*hs.length)],Bs=hs.filter(h=>h!==A&&(d=>d>2000&&d<8000)(hav([A[1],A[2]],[h[1],h[2]])));if(!Bs.length)continue;
+  hs.sort((a,b)=>b[3]*(.6+Math.random()*.8)-a[3]*(.6+Math.random()*.8));for(let tries=0;tries<12;tries++){const A=hs[Math.min(hs.length-1,Math.floor(Math.random()*Math.min(hs.length,4+tries)))],Bs=hs.filter(h=>h!==A&&(d=>d>2000&&d<8000)(hav([A[1],A[2]],[h[1],h[2]])));if(!Bs.length)continue;
     const B=Bs[Math.floor(Math.random()*Bs.length)],D=hav([A[1],A[2]],[B[1],B[2]]),K=Math.max(4,Math.min(10,Math.round(D/600))),out=[];
-    for(let k=0;k<=K;k++){const la=A[1]+(B[1]-A[1])*k/K,ln=A[2]+(B[2]-A[2])*k/K,rs=nearReal(la,ln,250);let id;
-      if(rs)id=realStop(rs);else{const st={id:S.nextStop++,name:k===0?A[0]:k===K?B[0]:nameFor(la,ln).replace(/附近$/,''),lat:la,lng:ln,shelter:false};S.stops.push(st);id=st.id}
+    let bad=false;for(let k=0;k<=K;k++){const la=A[1]+(B[1]-A[1])*k/K,ln=A[2]+(B[2]-A[2])*k/K,id=rvStop(la,ln,k===0||k===K?600:350);if(id==null){if(k===0||k===K){bad=true;break}continue}
       if(!out.includes(id))out.push(id)}
-    if(out.length>=4)return {ids:out,from:A[0],to:B[0]}}
+    if(!bad&&out.length>=4)return {ids:out,from:stopById(out[0])?.name||A[0],to:stopById(out.at(-1))?.name||B[0]}}
   return null}
 /* 你可以申請加入同業的路線一起經營：對方同意的話，這條路線改由你排班（從你的調度站出車），對方保留車輛輪流發車，各收各車上的票錢 */
 function joinAsk(r){const R=rv(),k=r.rival,co=rvCo(k);if(!k)return;if((r.jvNo||0)>S.day)return toast(COS[k].name+' 剛婉拒過，第 '+r.jvNo+' 天後再問');
@@ -957,20 +959,23 @@ function joinAsk(r){const R=rv(),k=r.rival,co=rvCo(k);if(!k)return;if((r.jvNo||0
   ensureAlt(r);rvNews('你和 '+COS[k].name+' 開始聯營「'+r.name+'」');replan();drawRoutes();drawStops();render();save();
   toast(COS[k].name+' 同意聯營「'+r.name+'」！現在由你排班，對方 '+n+' 輛車照你的班表輪流發車，你可以從「'+(DEP[r.depotId]?.name||'調度站')+'」加派自己的車')}
 /* 每天開始時跑一次：同業退場、開新線、提出聯營 */
+function rvSnap(r){if(!REAL.length)return;const fix=L=>{const out=[];for(const id of L||[]){const st=stopById(id);if(!st)continue;let nid=id;if(!isRealSt(st)){nid=rvStop(st.lat,st.lng,500)}if(nid!=null&&out.at(-1)!==nid&&!out.includes(nid))out.push(nid)}return out};
+  const a=fix(r.stops);if(a.join()!==r.stops.join()){r.stops=a;if(r.back)r.back=fix(r.back);r.geo={};r._snap=1}}
 function rivalTick(){const R=rv(),rivals=S.routes.filter(r=>r.rival);
+  for(const r of rivals){rvSnap(r);if(r._snap){delete r._snap;if(r.stops.length<3){rvRemove(r,'站點調整後無法營運，停駛');continue}route(r)}}
   for(const r of rivals){if(!r.stops.every(id=>stopById(id))){rvRemove(r,'因站牌變動停駛');continue}
     {const vs=S.routes.find(x=>x.id===r.vs);if(vs&&r.stops.every(id=>vs.stops.includes(id))){rvRemove(r,'調整路網，停駛');continue}}
     const trips=(plans[r.id]?.trips.length)||1,per=(r.td?.board||0)/trips;r.perTrip=+per.toFixed(1);
-    if(S.day-r.born>=3){r.weak=per<10?(r.weak||0)+1:0;if(r.weak>=3)rvRemove(r,'載客太少，宣布停駛退出')}}
+    if(S.day-r.born>=5){r.weak=per<6?(r.weak||0)+1:0;if(r.weak>=5)rvRemove(r,'載客太少，宣布停駛退出')}}
   // 同業的帳：票收（含補貼）減油錢、薪水和固定成本；第 100 天後取消太多也會被罰；錢燒光就倒閉
-  for(const k in COS){const co=rvCo(k);if(co.cash==null)co.cash=3000000;if(co.dead!=null)continue;
+  for(const k in COS){const co=rvCo(k);if(co.cash==null)co.cash=6000000;if(!co.boost){co.boost=1;co.cash+=3000000;co.rep=Math.max(co.rep??1,1.1)}if(co.dead!=null)continue;
     const rr=S.routes.filter(r=>r.rival===k),pr=S.routes.filter(r=>r.pool&&r.pool.co===k);if(!rr.length&&!pr.length){co.lastRev=co.rev;continue}
     const cost=rr.reduce((a,r)=>{const p=plans[r.id];return a+(p?p.trips.length*(p.tm.km*16+p.tm.cyc/60*320)+3000:0)},0)+pr.reduce((a,r)=>{const p=plans[r.id];return a+(p?p.trips.filter(t=>t.b<0).length*(p.tm.km*16+p.tm.cyc/60*320):0)},0);
     const day=(co.rev||0)-(co.lastRev||0);co.lastRev=co.rev;co.cash+=day-cost;co.today={rev:Math.round(day),cost:Math.round(cost)};
     const cx=rr.reduce((a,r)=>a+(r.td?.cxl||0),0);if(S.day>100&&cx>=5&&Math.random()<Math.min(.7,cx/25)){co.cash-=FINE;rvNews(COS[k].name+' 取消班次太多，被公路局罰款 50 萬')}
     if(co.cash<0){co.dead=S.day;for(const r of rr)rvRemove(r,'因'+COS[k].name+'經營不善倒閉而停駛');for(const r of pr)r.pool=null;R.offers=R.offers.filter(o=>o.co!==k);rvNews('📉 '+COS[k].name+' 長期載客不佳、資金燒光，宣布倒閉');setTimeout(()=>toast(COS[k].name+' 倒閉了！他們的路線全部停駛'),900);continue}
     // 同業也有口碑：看自己的滿意度（含取消班次）升降，口碑影響他們的搭車人數
-    {const b=rr.reduce((a,r)=>a+(r.td?.board||0),0),l=rr.reduce((a,r)=>a+(r.td?.lost||0),0),sat=b+l+cx*CXL_PEN?b/(b+l+cx*CXL_PEN):1;co.rep=Math.max(.5,Math.min(2,(co.rep??1)+(sat-.8)*.3))}
+    {const b=rr.reduce((a,r)=>a+(r.td?.board||0),0),l=rr.reduce((a,r)=>a+(r.td?.lost||0),0),sat=b+l+cx*CXL_PEN?b/(b+l+cx*CXL_PEN):1;co.rep=Math.max(.8,Math.min(2,(co.rep??1)+(sat-.75)*.3))}
     // 同業也會收到乘客意見，有時回應（加口碑）、有時不理
     if(co.wish){const w=co.wish,r=S.routes.find(x=>x.id===w.rid);if(!r)co.wish=null;else if(Math.random()<.5){if(w.k==='hw')r.hw=r.hw.map((h,i)=>(i===1||i===3)&&h?Math.min(h,w.val):h);else if(w.k==='first')r.first=w.val;else r.last=w.val;co.rep=Math.min(2,(co.rep??1)+.06);rvNews(COS[k].name+' 回應乘客意見：'+wishText(w)+'，口碑上升');co.wish=null}
       else if(S.day>w.exp){rvNews(COS[k].name+' 沒有回應乘客意見（'+wishText(w)+'）');co.wish=null}}
@@ -982,7 +987,7 @@ function rivalTick(){const R=rv(),rivals=S.routes.filter(r=>r.rival);
   R.offers=R.offers.filter(o=>o.exp>=S.day&&S.routes.some(x=>x.id===o.rid&&!x.pool));
   const base=S.routes.filter(r=>mine(r)&&!r.mission&&!r.draft&&!r.pool&&r.stops.length>=6&&!S.routes.some(x=>x.rival&&x.vs===r.id));
   const indep=S.day>=R.next&&S.routes.filter(r=>r.rival).length<rvCap()&&Object.keys(COS).some(k=>rvCo(k).dead==null)&&(!base.length||Math.random()<.4)&&rvIndep();
-  if(indep){const ks=Object.keys(COS).filter(k=>rvCo(k).dead==null),k=ks[Math.floor(Math.random()*ks.length)],co=COS[k],id=S.nextRoute++,num=String(10+Math.floor(Math.random()*90)),hw=[[20,12,20,12,30],[25,15,25,15,30],[15,10,15,10,25]][Math.floor(Math.random()*3)];
+  if(indep){const ks=Object.keys(COS).filter(k=>rvCo(k).dead==null),k=ks[Math.floor(Math.random()*ks.length)],co=COS[k],id=S.nextRoute++,num=String(10+Math.floor(Math.random()*90)),hw=[[15,8,15,8,20],[12,8,12,8,20],[20,10,15,10,25]][Math.floor(Math.random()*3)];
     const r={id,name:co.short+num,color:co.color,stops:indep.ids,back:null,kind:'two',hw,mode:'hw',times:[],allow:[],buses:[],geo:{},rival:k,vs:null,born:S.day};
     S.routes.push(r);R.next=S.day+5+Math.floor(Math.random()*4);rvNews(co.name+' 開了「'+r.name+'」，走 '+indep.from+' → '+indep.to+'，跟你的路線沒有重疊（可以申請聯營）');
     setTimeout(()=>toast('同業動態：'+co.name+' 在 '+indep.from+'－'+indep.to+' 開了新路線「'+r.name+'」，到「同業」看看'),700);route(r)}
@@ -993,7 +998,7 @@ function rivalTick(){const R=rv(),rivals=S.routes.filter(r=>r.rival);
     let ids,back,br=rvBranch(b,sl.ids.at(-1));
     if(br){ids=sl.ids.concat(br.ext);back=sl.back?br.ext.slice().reverse().concat(sl.back):null}
     else if((br=rvBranch(b,sl.ids[0]))){ids=br.ext.slice().reverse().concat(sl.ids);back=sl.back?sl.back.concat(br.ext):null}
-    if(br){const id=S.nextRoute++,num=String(10+Math.floor(Math.random()*90)),hw=[[20,12,20,12,30],[25,15,25,15,30],[15,10,15,10,25]][Math.floor(Math.random()*3)];
+    if(br){const id=S.nextRoute++,num=String(10+Math.floor(Math.random()*90)),hw=[[15,8,15,8,20],[12,8,12,8,20],[20,10,15,10,25]][Math.floor(Math.random()*3)];
     const r={id,name:co.short+num,color:co.color,stops:ids,back,kind:'two',hw,mode:'hw',times:[],allow:[],buses:[],geo:{},rival:k,vs:b.id,born:S.day};
     S.routes.push(r);R.next=S.day+5+Math.floor(Math.random()*4);
     rvNews(co.name+' 開了「'+r.name+'」，走 '+(stopById(ids[0])?.name||'')+' → '+(stopById(ids.at(-1))?.name||'')+'，和你的 '+b.name+' 重疊 '+L+' 站，搶這一段的乘客');
@@ -1281,6 +1286,8 @@ const gk=(la,ln)=>Math.floor(la*500)+':'+Math.floor(ln*500);
 function indexReal(){GRID={};REAL.forEach((s,i)=>{(GRID[gk(s[0],s[1])]=GRID[gk(s[0],s[1])]||[]).push(i)})}
 function nearReal(la,ln,max=40){if(!REAL.length)return null;let best=null,bd=max;const a=Math.floor(la*500),b=Math.floor(ln*500);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const k of GRID[(a+i)+':'+(b+j)]||[]){const d=hav([la,ln],REAL[k]);if(d<bd){bd=d;best=REAL[k]}}return best}
+function nearRealW(la,ln,max){if(!REAL.length)return null;const R=Math.ceil(max/200)+1,a=Math.floor(la*500),b=Math.floor(ln*500);let best=null,bd=max;
+  for(let i=-R;i<=R;i++)for(let j=-R;j<=R;j++)for(const k of GRID[(a+i)+':'+(b+j)]||[]){const d=hav([la,ln],REAL[k]);if(d<bd){bd=d;best=REAL[k]}}return best}
 /* 依畫面範圍分區載入（每格約 2 公里），載過的格子存在瀏覽器裡 30 天 */
 const CELL=.02,CELLS={};let fetching=false;
 const ck=(a,b)=>a+'_'+b;
